@@ -5,6 +5,7 @@ import { isThenable } from '../utils/inspect'
 import type { Result, ValueOf } from '../core/result'
 import type {
   Async,
+  Hint,
   IsAny,
   MaybeAsyncResult,
   Settled,
@@ -26,6 +27,11 @@ export type Catch =
 
 export type Catches = readonly [Catch, ...Catch[]]
 
+// Any pair of classes, so CheckedPairs can say what is wrong with it.
+type Listed = Catch | readonly [Catchable | Guard<Error>, Catchable]
+
+type ListedCatches = readonly [Listed, ...Listed[]]
+
 type Instance<C> =
   C extends Guard<infer E extends Error>
     ? E
@@ -36,6 +42,15 @@ type Instance<C> =
 type CaughtBy<C> = C extends readonly [unknown, infer T extends Translation]
   ? InstanceType<T>
   : Instance<C>
+
+// A pair whose second class cannot be built from the first error.
+type CheckedPairs<C extends ListedCatches> = {
+  readonly [K in keyof C]: C[K] extends readonly [unknown, infer T]
+    ? T extends Translation
+      ? C[K]
+      : Hint<'tryck: a pair turns the first error into the second, which must be built from { cause } alone; to catch both classes, pass them as separate arguments'>
+    : C[K]
+}
 
 export type Caught<C extends Catches> = CaughtBy<C[number]>
 
@@ -128,6 +143,12 @@ export function attempt<R, const C extends Catches>(
   fn: () => R,
   ...catches: C
 ): Attempted<R, Caught<C>>
+
+// Listed last, so a pair that cannot translate is reported here with the fix.
+export function attempt<R, const C extends ListedCatches>(
+  fn: () => R,
+  ...catches: C & CheckedPairs<C>
+): never
 
 export function attempt<R>(
   fn: () => R,

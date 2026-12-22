@@ -14,7 +14,7 @@ import {
   when
 } from 'tryck'
 
-import type { Result } from 'tryck'
+import type { Catches, Result } from 'tryck'
 
 class NotFound extends taggedError('NotFound')<{ id: string }> {}
 
@@ -127,3 +127,10 @@ export const recovered = (text: string) =>
     Invalid: error => ok(error.message),
     NotFound: error => ok(error.id)
   })
+
+export const swallowed = () =>
+  // @ts-expect-error: a pair translates, it does not list two classes
+  attempt(() => 1, [SyntaxError, TypeError])
+
+export const logged = <const C extends Catches>(...catches: C) =>
+  attempt(() => 1, ...catches)
