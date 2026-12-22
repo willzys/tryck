@@ -14,7 +14,7 @@ ESM only. Requires TypeScript 5.0 or newer and an ES2022 runtime. Tested on Node
 
 ## Quick start
 
-Learn it in three steps; each one is useful on its own.
+Learn it in three steps; each one is useful on its own. To practice, fix the [exercises](learn/README.md): eight short files that the compiler and tests check for you.
 
 ### 1. Replace a `try/catch`
 

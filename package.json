@@ -47,8 +47,10 @@
     "pack:test": "bun tests/compat/pack.ts",
     "size": "bun tests/compat/size.ts",
     "snippets": "bun tests/compat/snippets.ts",
+    "learn": "bun learn/run.ts",
+    "learn:check": "tsc -p learn/tsconfig.check.json && bun learn/run.ts --verify",
     "test": "bun test ./tests",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun test --coverage ./tests && bun run build && bun run attw && bun run compat && bun run treeshake && bun run size && bun run snippets && bun run pack:test",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun test --coverage ./tests && bun run build && bun run attw && bun run compat && bun run treeshake && bun run size && bun run snippets && bun run learn:check && bun run pack:test",
     "prepare": "simple-git-hooks",
     "prepublishOnly": "bun run check"
   },
