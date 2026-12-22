@@ -1,8 +1,8 @@
 // 3. Handle every error
 //
-// This file does not compile: match needs a handler for every error, and
-// Banned has none. Answer 403 for it. The compiler may suggest an err
-// handler, but that would also swallow the errors you add later.
+// This file does not compile: match needs a handler for every error, and the
+// compiler names the missing one. Answer 403 for it. Do not use err, which
+// would also swallow the errors you add later.
 //
 // Docs: docs/api.md, match
 

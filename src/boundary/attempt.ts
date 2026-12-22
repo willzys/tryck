@@ -60,7 +60,7 @@ const isTranslation = (
 const isCaught = (
   cause: unknown,
   type: Catchable | Guard<Error>
-): cause is Error => cause instanceof type
+): cause is Error => type[Symbol.hasInstance](cause)
 
 const translate = (catches: Catches, cause: unknown): Error => {
   for (const entry of catches) {

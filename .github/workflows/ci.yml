@@ -53,11 +53,13 @@ jobs:
         run: |
           npx -y -p typescript@5.0 tsc -p tests/compat
           npx -y -p typescript@5.0 tsc -p tests/compat/tsconfig.strictest.json
+          npx -y -p typescript@5.0 tsc -p tests/compat/tsconfig.tests.json
       - name: Check types on TypeScript 5.9
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           npx -y -p typescript@5.9 tsc -p tests/compat
           npx -y -p typescript@5.9 tsc -p tests/compat/tsconfig.strictest.json
+          npx -y -p typescript@5.9 tsc --noEmit -p tsconfig.json
       - name: Check types on TypeScript 7.0
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

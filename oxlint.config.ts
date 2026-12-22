@@ -44,6 +44,12 @@ export default defineConfig({
       }
     },
     {
+      files: ['src/flow/match.ts'],
+      rules: {
+        'typescript/unified-signatures': 'off'
+      }
+    },
+    {
       files: ['src/index.ts'],
       rules: {
         'anti-slop/require-readable-spacing': 'off'

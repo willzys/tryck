@@ -24,6 +24,10 @@ type ErrHandlers<E, R> = [E] extends [{ readonly _tag: string }]
   ? Exhaustive<E, R> | Fallback<E, R>
   : Fallback<E, R>
 
+type EveryTag<E, R> = [E] extends [{ readonly _tag: string }]
+  ? Exhaustive<E, R>
+  : Fallback<E, R>
+
 interface OkHandler<T, R> {
   readonly ok: Handler<T, R>
 }
@@ -78,6 +82,17 @@ export function match<
     ErrorOf<Awaited<Input>>,
     unknown
   > &
+    H
+): Settled<Input, HandlerReturn<H>>
+
+// Listed last, so a table without err is reported here and names the tag.
+export function match<
+  Input extends MaybeAsyncResult,
+  H extends NoExtraKeys<H, 'ok' | 'err' | TagOf<ErrorOf<Awaited<Input>>>>
+>(
+  result: Input,
+  handlers: OkHandler<ValueOf<Awaited<Input>>, unknown> &
+    EveryTag<ErrorOf<Awaited<Input>>, unknown> &
     H
 ): Settled<Input, HandlerReturn<H>>
 
