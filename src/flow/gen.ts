@@ -7,8 +7,6 @@ import type { Async, Hint, IsAny } from '../utils/dispatch'
 type Unwrapped<T> =
   T extends Ok<infer V> ? V : T extends Err<unknown> ? never : T
 
-type Outcome<Y, T> = Result<Unwrapped<T>, ErrorOf<Y> | ErrorOf<T>>
-
 // A sync body returning a promise means a missing async.
 type RejectPromise<Body> =
   Body extends Generator<unknown, infer T>
@@ -26,13 +24,14 @@ type Mistake<Body> = unknown extends Body
       ? Hint<'tryck: use yield* inside gen, not yield'>
       : Hint<'tryck: gen takes a function* or async function*'>
 
+// Result is spelled out here, so the editor shows it instead of an alias.
 type Ran<Body> =
   IsAny<Body> extends true
-    ? Promise<Outcome<Body, Body>>
+    ? Promise<Result<Unwrapped<Body>, ErrorOf<Body>>>
     : Body extends AsyncGenerator<infer Y, infer T>
-      ? Promise<Outcome<Y, T>>
+      ? Promise<Result<Unwrapped<T>, ErrorOf<Y> | ErrorOf<T>>>
       : Body extends Generator<infer Y, infer T>
-        ? Outcome<Y, T>
+        ? Result<Unwrapped<T>, ErrorOf<Y> | ErrorOf<T>>
         : never
 
 const finish = <T>(value: T): T | Ok<T> =>

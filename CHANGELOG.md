@@ -12,6 +12,7 @@
 - `match` names the missing tag when a table has no `err`: `Property 'EmailTaken' is missing`. It used to ask for an `err` fallback instead.
 - `recover` types the parameter of its handlers on TypeScript 5.0 to 5.6, where it used to be an implicit `any` that strict mode rejects.
 - `attempt` says what a pair is for when it gets one that cannot translate, such as `[SyntaxError, TypeError]`: pass the classes as separate arguments to catch both.
+- The editor shows `Result<User, NotFound>` for what `gen`, `all`, `recover` and `match` return, instead of internal names such as `Outcome` and `Recovered`.
 - The type tests run on TypeScript 5.0 and 5.9 in CI, not only the latest.
 
 ## 0.2.1
