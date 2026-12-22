@@ -8,6 +8,9 @@
 - `gen` names the fix when its body uses a plain `yield`, or is not a `function*`, both at compile time and when it runs.
 - `gen` accepts a `function*` that returns `any`, such as the value of `JSON.parse`. It used to ask for `async function*`.
 - `revive` takes an `ok()` or `err()` whose `undefined` was dropped by JSON.
+- `match` names the missing tag when a table has no `err`: `Property 'EmailTaken' is missing`. It used to ask for an `err` fallback instead.
+- `recover` types the parameter of its handlers on TypeScript 5.0 to 5.6, where it used to be an implicit `any` that strict mode rejects.
+- The type tests run on TypeScript 5.0 and 5.9 in CI, not only the latest.
 
 ## 0.2.1
 

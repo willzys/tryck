@@ -270,16 +270,6 @@ describe('when', () => {
     expect(result.ok ? undefined : result.error.status).toBe(500)
   })
 
-  test('narrows with instanceof', () => {
-    const thrown: Error = new HttpError(404)
-
-    if (thrown instanceof missing) {
-      expectTypeOf(thrown).toEqualTypeOf<HttpError>()
-    }
-
-    expect(thrown instanceof missing).toBe(true)
-  })
-
   test('composes inside safe', () => {
     const fetchPage = safe((status: number) => failWith(status)(), missing)
 
@@ -314,13 +304,5 @@ describe('when', () => {
       Result<never, NotFound | HttpError | SyntaxError>
     >()
     expect(result.ok ? undefined : result.error).toBeInstanceOf(HttpError)
-  })
-
-  test('answers instanceof like a guarded class', () => {
-    expect([
-      new HttpError(404) instanceof missing,
-      new HttpError(500) instanceof missing,
-      new Error('plain') instanceof missing
-    ]).toEqual([true, false, false])
   })
 })

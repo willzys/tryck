@@ -121,3 +121,9 @@ export const plainYield = () =>
 
 // @ts-expect-error: gen takes a function* or async function*
 export const plainBody = () => gen(() => ok(1))
+
+export const recovered = (text: string) =>
+  recover(revived(text), {
+    Invalid: error => ok(error.message),
+    NotFound: error => ok(error.id)
+  })

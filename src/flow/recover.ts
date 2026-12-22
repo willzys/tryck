@@ -15,6 +15,11 @@ type Recovery<E> = {
   ) => Result<unknown, unknown>
 } & { readonly err?: (error: E) => Result<unknown, unknown> }
 
+// The conditional defers until E is known, so TS before 5.7 types handler params.
+type RecoveryOf<E> = [E] extends [{ readonly _tag: string }]
+  ? Recovery<E>
+  : Recovery<E>
+
 type Left<E, H> = 'err' extends keyof H
   ? never
   : Exclude<E, { readonly _tag: keyof H }>
@@ -51,7 +56,7 @@ export function recover<
   H extends NoExtraKeys<H, 'err' | TagOf<ErrorOf<Awaited<Input>>>>
 >(
   result: Input,
-  handlers: Recovery<ErrorOf<Awaited<Input>>> & H
+  handlers: RecoveryOf<ErrorOf<Awaited<Input>>> & H
 ): Settled<
   Input,
   Recovered<ValueOf<Awaited<Input>>, ErrorOf<Awaited<Input>>, H>
