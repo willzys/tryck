@@ -1,4 +1,5 @@
 import { Ok } from '../core/result'
+import { expectResult } from '../utils/dispatch'
 import { isSettled } from '../utils/inspect'
 
 import type { ErrorOf, Result, ValueOf } from '../core/result'
@@ -20,7 +21,9 @@ export type All<Rs extends readonly Item[]> = [Async<Rs[number]>] extends [
 const collect = <T, E>(results: readonly Result<T, E>[]): Result<T[], E> => {
   const values: T[] = []
 
-  for (const result of results) {
+  for (const item of results) {
+    const result = expectResult(item)
+
     if (result.ok !== true) return result
     values.push(result.value)
   }
@@ -71,7 +74,9 @@ const collectAsync = <T, E>(
 
     if (!item) return new Ok(values)
 
-    const result = await Promise.race([item, defects.then(() => item)])
+    const result = expectResult(
+      await Promise.race([item, defects.then(() => item)])
+    )
 
     if (result.ok !== true) return result
 

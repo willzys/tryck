@@ -20,6 +20,15 @@ export const isSettled = <T>(
   items: readonly (T | PromiseLike<T>)[]
 ): items is readonly T[] => !items.some(isThenable)
 
+// JSON drops an undefined value or error, so only ok is required.
+export const hasOk = <V>(value: V): value is V & { readonly ok: unknown } =>
+  typeof value === 'object' && value !== null && 'ok' in value
+
+export const isIterating = <V>(
+  value: V
+): value is V & { readonly next: unknown } =>
+  typeof value === 'object' && value !== null && 'next' in value
+
 export const isResult = <V>(value: V): value is V & { readonly ok: boolean } =>
   typeof value === 'object' &&
   value !== null &&

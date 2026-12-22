@@ -1,4 +1,4 @@
-import { isTagged, isThenable } from './inspect'
+import { hasOk, isTagged, isThenable } from './inspect'
 
 import type { Result } from '../core/result'
 
@@ -36,11 +36,21 @@ export type Settled<I, V> =
       ? Promise<Awaited<V>>
       : V
 
+export const expectResult = <A>(value: A): A => {
+  if (hasOk(value)) return value
+
+  throw new TypeError(
+    'tryck: expected a result; wrap the value in ok() or the error in err()'
+  )
+}
+
 export const whenSettled = <A, B>(
   value: A | PromiseLike<A>,
   fn: (settled: A) => B
 ): B | Promise<B> =>
-  isThenable(value) ? Promise.resolve(value).then(fn) : fn(value)
+  isThenable(value)
+    ? Promise.resolve(value).then(settled => fn(expectResult(settled)))
+    : fn(expectResult(value))
 
 // Inherited handlers count, except Object.prototype members.
 const taggedHandler = <F>(

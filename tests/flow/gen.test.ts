@@ -238,6 +238,16 @@ describe('gen', () => {
     await expect(result).rejects.toThrow(TypeError)
   })
 
+  test('accepts a sync body that returns any', () => {
+    const result = gen(function* () {
+      yield* half(8)
+
+      return JSON.parse('5')
+    })
+
+    expect(result).toEqual(ok(5))
+  })
+
   test('runs async bodies', async () => {
     const result = gen(async function* () {
       const value = yield* await Promise.resolve(half(8))

@@ -1,5 +1,5 @@
 import { Err, Ok } from '../core/result'
-import { isResult, isTagged } from '../utils/inspect'
+import { hasOk, isTagged } from '../utils/inspect'
 
 import type { Result } from '../core/result'
 import type { Tagged } from '../errors/tagged'
@@ -66,7 +66,7 @@ export function revive(
   sent: Sent<unknown>,
   classes: Classes
 ): Result<unknown, Error> {
-  if (!isResult(sent)) {
+  if (!hasOk(sent)) {
     throw new TypeError('tryck: revive takes a result, such as one from JSON')
   }
 
