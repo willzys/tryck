@@ -106,3 +106,9 @@ export const revived = (text: string): Result<unknown, NotFound | Invalid> =>
 
 // @ts-expect-error: each key must be the _tag of its class
 export const swapped = () => revive(JSON.parse('{}'), { NotFound: Invalid })
+
+export class Login extends taggedError('Login')<{ token: string }> {
+  override toJSON() {
+    return { _tag: this._tag }
+  }
+}

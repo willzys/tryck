@@ -1,6 +1,9 @@
 export const isBigint = (value: unknown): value is bigint =>
   typeof value === 'bigint'
 
+export const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null
+
 export const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof value === 'object' &&
   value !== null &&
