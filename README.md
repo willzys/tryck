@@ -74,6 +74,8 @@ const status = await match(findActiveUser(id), {
 
 - **`yield` instead of `yield*`.** Only `yield*` unwraps a result; a plain `yield` is a type error.
 - **A missing `await`.** In an `async function*`, write `yield* await findUser(id)`: `yield*` cannot take a promise.
+- **`yield*` inside a callback.** `map` and `forEach` take ordinary functions, so the compiler reports `Cannot find name 'yield'`. Use `for (const id of ids)` to go one at a time, or `yield* await all(ids.map(findUser))` to run them together.
+- **`this` inside `gen`.** A `function*` has its own `this`. In a method, read what you need before it: `const { db } = this`.
 - **A floating promise in `gen`.** A call you neither `await` nor `yield*` runs on its own, and its rejection reaches nobody. Await it, or collect it with `all`.
 - **Promises started too early.** `const user = findUser(id)` followed by another `await` leaves `user` unobserved: if it rejects meanwhile, nothing is listening. Start the promises inside the `all` call.
 - **Throwing from a callback.** `attempt` catches what `fn` throws while it runs. A throw inside `setTimeout` or an event handler happens later, outside it: wrap the callback itself.

@@ -28,6 +28,17 @@ await attempt(() => insertUser(fields), [taken, EmailTaken]) // Result<User, Ema
 
 The return type follows `fn`: a `Result` when it is sync, a `Promise` of one when it is async. When `fn` returns `unknown`, or both a value and a promise, tryck cannot tell, so the type is the union of both; give `fn` a precise return type to get one or the other.
 
+A function that is not `async` can throw before it returns its promise. The `Err` then comes back without a promise around it, which `await` hides but `.then` does not. Make the callback `async` when the function it calls is not: `attempt(async () => load(url), TypeError)`.
+
+Errors from Node, such as a missing file, are plain `Error`s with a `code`. Check that it is there first:
+
+```ts
+const missing = when(
+  Error,
+  failure => 'code' in failure && failure.code === 'ENOENT'
+)
+```
+
 Translate native errors such as `SyntaxError` before mixing them with tagged ones: they add nothing to `Error`, so TypeScript would fold the union into plain `Error`.
 
 The `Into` class of a pair receives only `{ cause }`, so its other fields must be optional. To fill fields from the caught error, catch the class and use `mapErr` on the result.
