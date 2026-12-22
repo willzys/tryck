@@ -15,9 +15,10 @@ export type NoExtraKeys<H, K> = {
     : Hint<'tryck: a handler key must be ok, err or a _tag of the error'>
 }
 
-export type HandlerReturn<H> = {
-  [K in keyof H]: H[K] extends (...args: never) => infer R ? R : never
-}[keyof H]
+// A conditional resolves, so the editor shows the type and not this alias.
+type ReturnOf<F> = F extends (...args: never) => infer R ? R : never
+
+export type HandlerReturn<H> = ReturnOf<H[keyof H]>
 
 export type Async<R> = Extract<R, PromiseLike<unknown>>
 

@@ -7,16 +7,16 @@ import type { Async } from '../utils/dispatch'
 
 type Item = Result<unknown, unknown> | PromiseLike<Result<unknown, unknown>>
 
-type Collected<Rs extends readonly Item[]> = Result<
-  { -readonly [K in keyof Rs]: ValueOf<Awaited<Rs[K]>> },
-  ErrorOf<Awaited<Rs[number]>>
->
+type Values<Rs extends readonly Item[]> = {
+  -readonly [K in keyof Rs]: ValueOf<Awaited<Rs[K]>>
+}
 
+// Result is spelled out here, so the editor shows it instead of an alias.
 export type All<Rs extends readonly Item[]> = [Async<Rs[number]>] extends [
   never
 ]
-  ? Collected<Rs>
-  : Promise<Collected<Rs>>
+  ? Result<Values<Rs>, ErrorOf<Awaited<Rs[number]>>>
+  : Promise<Result<Values<Rs>, ErrorOf<Awaited<Rs[number]>>>>
 
 const collect = <T, E>(results: readonly Result<T, E>[]): Result<T[], E> => {
   const values: T[] = []

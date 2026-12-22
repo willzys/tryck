@@ -24,11 +24,6 @@ type Left<E, H> = 'err' extends keyof H
   ? never
   : Exclude<E, { readonly _tag: keyof H }>
 
-type Recovered<T, E, H> = Result<
-  T | ValueOf<HandlerReturn<H>>,
-  Left<E, H> | ErrorOf<HandlerReturn<H>>
->
-
 type RecoveryTable<E, U, F> = Readonly<
   Partial<Record<string, (error: E) => Result<U, F>>>
 >
@@ -59,7 +54,10 @@ export function recover<
   handlers: RecoveryOf<ErrorOf<Awaited<Input>>> & H
 ): Settled<
   Input,
-  Recovered<ValueOf<Awaited<Input>>, ErrorOf<Awaited<Input>>, H>
+  Result<
+    ValueOf<Awaited<Input>> | ValueOf<HandlerReturn<H>>,
+    Left<ErrorOf<Awaited<Input>>, H> | ErrorOf<HandlerReturn<H>>
+  >
 >
 
 export function recover<T, E, U, F>(
