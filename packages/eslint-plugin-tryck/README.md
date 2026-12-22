@@ -72,10 +72,14 @@ deleteTicket(id) // reported: the Err vanishes
 await deleteTicket(id) // reported: awaited, then dropped
 mapErr(deleteTicket(id), log) // reported: mapErr returns the result
 await Promise.all(ids.map(deleteTicket)) // reported: every Err in the array vanishes
+await Promise.allSettled(ids.map(deleteTicket)) // reported: settled, but still unread
+deleteTicket(id).then(() => refresh()) // reported: refresh runs after an Err too
 service?.deleteTicket(id) // reported: undefined carries no Err, the result does
 ids.forEach(id => deleteTicket(id)) // reported: forEach ignores what it gets back
 setTimeout(() => deleteTicket(id), 1000) // reported, as is onClick={() => deleteTicket(id)}
 ```
+
+A `then` on a promise kept in a variable is not reported, since the result can be read elsewhere.
 
 A result counts by shape, not by name: `{ ok: true, value }` or `{ ok: false, error }`. Aliases, results from another copy of tryck and hand-written result types are all reported.
 
@@ -111,7 +115,17 @@ await attempt(
 ) // fine: the error rolls back, and attempt turns it back into an Err
 ```
 
-It looks at methods called `transaction`, `$transaction` and `begin`, and at `transaction().execute`. Needs type information.
+It looks at functions and methods called `transaction`, `$transaction`, `withTransaction`, `runTransaction`, `runInTransaction` and `transactional`, at `sql.begin`, and at `transaction().execute`. Name your own with `names`:
+
+```js
+rules: {
+  'tryck/no-result-in-transaction': ['error', { names: ['inTx'] }]
+}
+```
+
+For `tryck-check`, pass `--transaction inTx`, once for each name.
+
+A helper typed to take a callback that returns a `Result` is not reported, since it can roll back on an `Err` itself. Needs type information.
 
 ## no-broad-catch
 

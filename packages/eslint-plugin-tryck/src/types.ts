@@ -63,7 +63,17 @@ const elementsOf = (checker: ts.TypeChecker, type: ts.Type) => {
   return checker.getTypeArguments(type as ts.TypeReference)
 }
 
-/** A result, or a promise of one, or an array of them. */
+// What Promise.allSettled wraps each value in: { status: 'fulfilled', value }.
+const settledValuesOf = (checker: ts.TypeChecker, type: ts.Type) =>
+  (type.isUnion() ? type.types : [type])
+    .filter(member => {
+      const status = literalOf(checker, member, 'status')
+
+      return status && checker.typeToString(status) === '"fulfilled"'
+    })
+    .map(member => literalOf(checker, member, 'value'))
+
+/** A result, or a promise of one, or an array of them, settled or not. */
 export const settles = (
   checker: ts.TypeChecker,
   type: ts.Type,
@@ -78,6 +88,7 @@ export const settles = (
 
   const next = [
     ...elementsOf(checker, resolved),
+    ...settledValuesOf(checker, resolved),
     checker.getAwaitedType(type)
   ].filter(inner => inner !== undefined && inner !== type)
 

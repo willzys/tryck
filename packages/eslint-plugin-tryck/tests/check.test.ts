@@ -101,10 +101,28 @@ describe('tryck-check arguments', () => {
     expect(cli('--project', 'tests/fixtures/check').code).toBe(1)
   })
 
+  test('takes the names of the project’s own transaction helpers', () => {
+    const project = ['--project', 'tests/fixtures/check/helper.json']
+
+    expect(cli(...project)).toEqual({ code: 0, out: '' })
+
+    const { code, out } = cli(
+      '--transaction',
+      'inTx',
+      ...project,
+      '--transaction',
+      'other'
+    )
+
+    expect(code).toBe(1)
+    expect(out).toContain('helper.ts:5:43  tryck(no-result-in-transaction)')
+    expect(cli('--transaction').code).toBe(2)
+  })
+
   test('exits with 2 and shows the usage on arguments it does not take', () => {
     expect(cli('-p')).toEqual({
       code: 2,
-      out: 'Usage: tryck-check [-p tsconfig.json | --project <dir>]\n'
+      out: 'Usage: tryck-check [-p tsconfig.json | --project <dir>] [--transaction <name>]...\n'
     })
     expect(cli('--fix').code).toBe(2)
   })

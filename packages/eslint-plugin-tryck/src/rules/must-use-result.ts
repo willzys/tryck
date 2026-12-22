@@ -1,11 +1,15 @@
 import { getParserServices } from '@typescript-eslint/utils/eslint-utils'
 
-import { ignoredCallbacks, messages } from '../checks.ts'
+import { ignoredCallbacks, messages, unreadCallback } from '../checks.ts'
 import { createRule } from '../create-rule.ts'
 import { genBodyOf } from '../tryck.ts'
 import { isThenable, settles } from '../types.ts'
 
-import type { TSESLint, TSESTree } from '@typescript-eslint/utils'
+import type {
+  ParserServicesWithTypeInformation,
+  TSESLint,
+  TSESTree
+} from '@typescript-eslint/utils'
 
 type Caller =
   | TSESTree.CallExpression
@@ -62,17 +66,33 @@ const suggestionsFor = (
   return canUnwrap ? [...unwrap, ...discard] : discard
 }
 
+// The callbacks of a call that lose a result, and why.
+const lostIn = (
+  services: ParserServicesWithTypeInformation,
+  caller: Caller
+) => {
+  const checker = services.program.getTypeChecker()
+  const node = services.esTreeNodeToTSNodeMap.get(caller)
+  const unread = unreadCallback(checker, node)
+
+  return [
+    ...ignoredCallbacks(checker, node).map(argument => ({
+      argument,
+      messageId: 'ignored' as const
+    })),
+    ...(unread ? [{ argument: unread, messageId: 'unread' as const }] : [])
+  ]
+}
+
 export const mustUseResult = createRule({
   create: context => {
     const services = getParserServices(context)
     const checker = services.program.getTypeChecker()
 
-    const reportIgnored = (caller: Caller) => {
-      const node = services.esTreeNodeToTSNodeMap.get(caller)
-
-      for (const argument of ignoredCallbacks(checker, node)) {
+    const reportCallbacks = (caller: Caller) => {
+      for (const { argument, messageId } of lostIn(services, caller)) {
         context.report({
-          messageId: 'ignored',
+          messageId,
           node: services.tsNodeToESTreeNodeMap.get(argument) ?? caller
         })
       }
@@ -91,12 +111,12 @@ export const mustUseResult = createRule({
     }
 
     return {
-      CallExpression: reportIgnored,
+      CallExpression: reportCallbacks,
       ExpressionStatement: ({ expression }) => {
         for (const part of partsOf(expression)) reportDropped(part)
       },
-      JSXExpressionContainer: reportIgnored,
-      NewExpression: reportIgnored
+      JSXExpressionContainer: reportCallbacks,
+      NewExpression: reportCallbacks
     }
   },
   defaultOptions: [],
@@ -110,6 +130,7 @@ export const mustUseResult = createRule({
       discard: 'Discard it on purpose with void',
       dropped: messages.dropped,
       ignored: messages.ignored,
+      unread: messages.unread,
       unwrap: 'Unwrap it with {{unwraps}}'
     },
     schema: [],

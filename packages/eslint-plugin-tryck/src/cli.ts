@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tryck-check: the rules that need types, for projects that lint with oxlint
 // or Biome instead of ESLint. Type-checks the project once and reports every
-// problem. Usage: tryck-check [-p tsconfig.json | --project dir]
+// problem.
 
 import ts from 'typescript'
 
@@ -11,7 +11,8 @@ import type { Problem } from './check.ts'
 
 const { sys } = ts
 
-const usage = 'Usage: tryck-check [-p tsconfig.json | --project <dir>]'
+const usage =
+  'Usage: tryck-check [-p tsconfig.json | --project <dir>] [--transaction <name>]...'
 
 // Paths on Windows come back with either slash, and in either case.
 const comparable = (file: string) => {
@@ -28,22 +29,39 @@ const relative = (file: string) => {
     : file
 }
 
-// The tsconfig named by -p or --project, a directory meaning its tsconfig.json.
-// Returns a message instead when the arguments are not understood.
-const projectFile = (args: readonly string[]) => {
-  if (args.length === 0) return { file: sys.resolvePath('tsconfig.json') }
-
-  const [flag, value, ...rest] = args
-
-  if ((flag !== '-p' && flag !== '--project') || !value || rest.length > 0) {
-    return { problem: usage }
-  }
-
+const configFile = (value: string) => {
   const resolved = sys.resolvePath(value)
 
-  return {
-    file: sys.directoryExists(resolved) ? `${resolved}/tsconfig.json` : resolved
+  return sys.directoryExists(resolved) ? `${resolved}/tsconfig.json` : resolved
+}
+
+interface Options {
+  readonly file?: string
+  readonly transactions: readonly string[]
+}
+
+// Reads flag and value pairs: one -p or --project, a directory meaning its
+// tsconfig.json, and any number of --transaction. Returns undefined when the
+// arguments are not understood.
+const readOptions = (
+  args: readonly string[],
+  options: Options
+): Options | undefined => {
+  const [flag, value, ...rest] = args
+
+  if (flag === undefined) return options
+
+  if (!value) return
+
+  if (flag === '--transaction') {
+    const transactions = [...options.transactions, value]
+
+    return readOptions(rest, { ...options, transactions })
   }
+
+  return (flag === '-p' || flag === '--project') && !options.file
+    ? readOptions(rest, { ...options, file: configFile(value) })
+    : undefined
 }
 
 const format = (diagnostic: ts.Diagnostic) =>
@@ -86,7 +104,11 @@ interface Checked {
 
 // Checks a project and every project it references, once each, as a
 // solution-style tsconfig with "files": [] and "references" asks.
-const checkProject = (file: string, seen: Set<string>): Checked => {
+const checkProject = (
+  file: string,
+  transactions: readonly string[],
+  seen: Set<string>
+): Checked => {
   if (seen.has(comparable(file))) return { files: 0, found: [], problems: [] }
 
   seen.add(comparable(file))
@@ -98,10 +120,12 @@ const checkProject = (file: string, seen: Set<string>): Checked => {
   }
 
   const own =
-    config.fileNames.length === 0 ? [] : findProblems(programOf(config))
+    config.fileNames.length === 0
+      ? []
+      : findProblems(programOf(config), transactions)
 
   const referenced = (config.projectReferences ?? []).map(reference =>
-    checkProject(ts.resolveProjectReferencePath(reference), seen)
+    checkProject(ts.resolveProjectReferencePath(reference), transactions, seen)
   )
 
   return {
@@ -116,15 +140,22 @@ const checkProject = (file: string, seen: Set<string>): Checked => {
 // Returns the exit code: 0 when it finds nothing, 1 when it finds a problem,
 // 2 when the project cannot be read or has no files.
 const run = () => {
-  const target = projectFile(sys.args)
+  const options = readOptions(sys.args, { transactions: [] })
 
-  if (!('file' in target)) {
-    sys.write(`${target.problem}${sys.newLine}`)
+  if (!options) {
+    sys.write(`${usage}${sys.newLine}`)
 
     return 2
   }
 
-  const { files, found, problems } = checkProject(target.file, new Set())
+  const { file: target = sys.resolvePath('tsconfig.json'), transactions } =
+    options
+
+  const { files, found, problems } = checkProject(
+    target,
+    transactions,
+    new Set()
+  )
 
   for (const diagnostic of problems) sys.write(format(diagnostic))
 
@@ -132,7 +163,7 @@ const run = () => {
 
   if (files === 0) {
     sys.write(
-      `tryck-check: ${relative(target.file)} has no files to check; pass the tsconfig that lists your sources with -p${sys.newLine}`
+      `tryck-check: ${relative(target)} has no files to check; pass the tsconfig that lists your sources with -p${sys.newLine}`
     )
 
     return 2

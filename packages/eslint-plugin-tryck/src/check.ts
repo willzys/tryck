@@ -5,6 +5,7 @@ import {
   committingCallbacks,
   ignoredCallbacks,
   messages,
+  unreadCallback,
   unwrapped
 } from './checks.ts'
 import { settles } from './types.ts'
@@ -52,21 +53,32 @@ const droppedParts = (checker: ts.TypeChecker, node: ts.Node) => {
   )
 }
 
-const findingsAt = (checker: ts.TypeChecker, node: ts.Node): Finding[] => {
-  const condition = alwaysTrue(checker, node)
+const resultFindings = (checker: ts.TypeChecker, node: ts.Node) => {
+  const unread = unreadCallback(checker, node)
 
   return [
     ...droppedParts(checker, node).map(part => ({
       message: messages.dropped,
-      node: part,
-      rule: 'must-use-result'
+      node: part
     })),
     ...ignoredCallbacks(checker, node).map(argument => ({
       message: messages.ignored,
-      node: argument,
-      rule: 'must-use-result'
+      node: argument
     })),
-    ...committingCallbacks(checker, node).map(argument => ({
+    ...(unread ? [{ message: messages.unread, node: unread }] : [])
+  ].map(finding => ({ ...finding, rule: 'must-use-result' }))
+}
+
+const findingsAt = (
+  checker: ts.TypeChecker,
+  node: ts.Node,
+  transactions: readonly string[]
+): Finding[] => {
+  const condition = alwaysTrue(checker, node)
+
+  return [
+    ...resultFindings(checker, node),
+    ...committingCallbacks(checker, node, transactions).map(argument => ({
       message: messages.commits,
       node: argument,
       rule: 'no-result-in-transaction'
@@ -85,8 +97,12 @@ const findingsAt = (checker: ts.TypeChecker, node: ts.Node): Finding[] => {
 
 /**
  * Runs the rules that need types on the program's own files, with no ESLint.
+ * Transactions names the project's own transaction functions.
  */
-export const findProblems = (program: ts.Program): Problem[] => {
+export const findProblems = (
+  program: ts.Program,
+  transactions: readonly string[] = []
+): Problem[] => {
   const checker = program.getTypeChecker()
   const roots = new Set(program.getRootFileNames().map(ts.sys.resolvePath))
   const found: Problem[] = []
@@ -95,7 +111,11 @@ export const findProblems = (program: ts.Program): Problem[] => {
     if (!roots.has(ts.sys.resolvePath(file.fileName))) continue
 
     const visit = (visited: ts.Node) => {
-      for (const { message, node, rule } of findingsAt(checker, visited)) {
+      for (const { message, node, rule } of findingsAt(
+        checker,
+        visited,
+        transactions
+      )) {
         const start = file.getLineAndCharacterOfPosition(node.getStart(file))
 
         found.push({

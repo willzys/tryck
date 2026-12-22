@@ -27,6 +27,7 @@ const drops = (code: string, target: string) => {
 }
 
 const ignored = [{ messageId: 'ignored' as const }]
+const unread = [{ messageId: 'unread' as const }]
 
 const button = `
 declare const button: { onClick: (run: (() => void) | undefined) => void }
@@ -34,6 +35,31 @@ declare const button: { onClick: (run: (() => void) | undefined) => void }
 
 tester.run('must-use-result', mustUseResult, {
   invalid: [
+    drops(
+      `${tryck}\nasync () => { await Promise.allSettled(['1'].map(remove)) }`,
+      'await Promise.allSettled'
+    ),
+    drops(
+      `${tryck}\nPromise.allSettled([remove('1'), notify('1')])`,
+      'Promise.allSettled'
+    ),
+    { code: `${tryck}\nremove('1').then(() => 1)`, errors: unread },
+    {
+      code: `${tryck}\nconst done = remove('1').then(function () { return 1 })`,
+      errors: unread
+    },
+    {
+      code: `${tryck}\ndeclare const refresh: () => void\nconst done = remove('1').then(refresh, () => null)`,
+      errors: unread
+    },
+    {
+      code: `${tryck}\nconst done = Promise.all(['1'].map(remove)).then(() => 1)`,
+      errors: unread
+    },
+    {
+      code: `${tryck}\nconst done = Promise.allSettled(['1'].map(remove)).then(() => 1)`,
+      errors: unread
+    },
     {
       code: `${tryck}\nconst r = gen(async function* () { remove('1') })`,
       errors: [
@@ -105,6 +131,17 @@ tester.run('must-use-result', mustUseResult, {
     )
   ],
   valid: [
+    `${tryck}\nconst pending = remove('1')\nconst done = pending.then(() => pending)`,
+    `${tryck}\nasync () => { await Promise.allSettled([notify('1')]) }`,
+    `${tryck}\nconst all = Promise.allSettled(['1'].map(remove))`,
+    `${tryck}\nvoid Promise.allSettled(['1'].map(remove))`,
+    `${tryck}\nconst done = remove('1').then(result => result.ok)`,
+    `${tryck}\nconst done = remove('1').then((...results) => results.length)`,
+    `${tryck}\nconst done = notify('1').then(() => 1)`,
+    `${tryck}\nconst done = remove('1').then(undefined, () => null)`,
+    `${tryck}\nconst done = remove('1').then()`,
+    `${tryck}\nvoid remove('1').then(() => 1)`,
+    `${tryck}\ndeclare const steps: { then: (run: () => void) => void }\nsteps.then(() => {})`,
     `${tryck}\n['1'].forEach(id => void find(id))`,
     `${tryck}\n['1'].forEach(id => { void find(id) })`,
     `${tryck}\n['1'].forEach(id => match(find(id), { err: () => 0, ok: () => 1 }))`,
