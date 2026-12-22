@@ -248,7 +248,7 @@ describe('when', () => {
     let thrown: Error | undefined
 
     try {
-      attempt(failWith(404), broken)
+      void attempt(failWith(404), broken)
     } catch (error) {
       if (error instanceof Error) thrown = error
     }

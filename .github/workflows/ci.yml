@@ -45,6 +45,9 @@ jobs:
       - run: bun run snippets
       - run: bun run learn:check
       - run: bun run pack:test
+      - name: Check the ESLint plugin
+        if: ${{ !cancelled() }}
+        run: bun run lint:plugin
       - name: Import the build on Node 24
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node --input-type=module -e "$SMOKE"

@@ -57,7 +57,7 @@ describe('gen', () => {
   test('runs finally blocks when it short-circuits', () => {
     let released = false
 
-    gen(function* () {
+    void gen(function* () {
       try {
         return yield* half(1)
       } finally {

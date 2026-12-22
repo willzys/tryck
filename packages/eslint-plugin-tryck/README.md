@@ -1,0 +1,102 @@
+# eslint-plugin-tryck
+
+A thrown error that nobody catches reaches the framework's error handler and becomes a logged 500. A `Result` that nobody reads disappears: `deleteTicket(id)` with no `await` and no use of its return value drops the `Err`, and the request answers success. This plugin reports that, and the other mistakes of the README that can be found without running the code.
+
+```sh
+bun add -d eslint-plugin-tryck eslint @typescript-eslint/parser typescript
+```
+
+```js
+// eslint.config.js
+import parser from '@typescript-eslint/parser'
+import tryck from 'eslint-plugin-tryck'
+
+export default [
+  {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    languageOptions: { parser, parserOptions: { projectService: true } },
+    ...tryck.configs.recommended
+  }
+]
+```
+
+## With oxlint or Ultracite, and no ESLint
+
+oxlint loads ESLint plugins through `jsPlugins`, but hands them no type information. Each rule is covered another way:
+
+| Rule | Without ESLint |
+| --- | --- |
+| `require-yield-star` | oxlint, through `jsPlugins` |
+| `return-yield-err` | oxlint, through `jsPlugins` |
+| `must-use-result` | `tryck-check`, in CI or a pre-push hook |
+| `no-floating-in-gen` | oxlint's own `typescript/no-floating-promises`, with `--type-aware` |
+| `require-await-in-async-gen` | `tsc`, which rejects `yield*` on a promise (TS2504) |
+
+```sh
+bun add -d eslint-plugin-tryck typescript oxlint-tsgolint
+```
+
+```json
+{
+  "jsPlugins": ["eslint-plugin-tryck"],
+  "rules": {
+    "tryck/require-yield-star": "error",
+    "tryck/return-yield-err": "error",
+    "typescript/no-floating-promises": "error"
+  }
+}
+```
+
+Run oxlint with `--type-aware` for `no-floating-promises`, and add `tryck-check` next to `tsc`:
+
+```json
+{
+  "scripts": {
+    "lint": "oxlint --type-aware && tryck-check"
+  }
+}
+```
+
+`tryck-check` reads `tsconfig.json`, or the file or directory given with `-p` or `--project`, follows its `references`, type-checks each project once and lists every dropped result, with the same message as `must-use-result`. It covers the files those tsconfigs include, and nothing else. It exits with 1 when it finds one and 2 when it cannot read the project. It does not report type errors, so run it after `tsc`. Leave the three typed rules out of `jsPlugins`: without types they stop with an error.
+
+Both the ESLint rules and `tryck-check` read types through the JavaScript API of TypeScript, which TypeScript 7 does not have. On a project built with TypeScript 7, keep TypeScript 5 or 6 installed for them.
+
+## must-use-result
+
+Reports a statement whose value is a `Result`, or a promise of one:
+
+```ts
+deleteTicket(id) // reported: the Err vanishes
+await deleteTicket(id) // reported: awaited, then dropped
+mapErr(deleteTicket(id), log) // reported: mapErr returns the result
+await Promise.all(ids.map(deleteTicket)) // reported: every Err in the array vanishes
+service?.deleteTicket(id) // reported: undefined carries no Err, the result does
+```
+
+A result counts by shape, not by name: `{ ok: true, value }` or `{ ok: false, error }`. Aliases, results from another copy of tryck and hand-written result types are all reported.
+
+Use the result: return it, `yield*` it, assign it, or handle it with `match`, `recover` or `unwrap`. To drop one on purpose, say so with `void`:
+
+```ts
+void warmCache() // dropped on purpose
+```
+
+## require-yield-star
+
+Reports a plain `yield` inside a function passed to `gen`. Only `yield*` unwraps a result and stops at an `Err`; `gen` throws on a plain one. Offers `yield*` as a suggestion, since it changes what the line does.
+
+## return-yield-err
+
+Reports `yield* err(...)` as a statement, and fixes it to `return yield* err(...)`. Both stop `gen` at runtime, but only the `return` tells TypeScript that nothing after it runs, so `if (!user) yield* err(e)` leaves `user` possibly undefined below.
+
+## require-await-in-async-gen
+
+Reports `yield*` on a promise inside an `async function*` passed to `gen`, and fixes it to `yield* await`. Needs type information.
+
+## no-floating-in-gen
+
+Reports a promise inside `gen` that is neither awaited, yielded nor discarded with `void`: it runs on its own, and its rejection reaches nobody. Await it, or start it inside `all`. A promise of a result is left to `must-use-result`. Needs type information.
+
+## Which functions count as gen and err
+
+The rules follow the imports of `tryck`, so `import { gen as chain } from 'tryck'` and `import * as T from 'tryck'` are recognized, and a local function that happens to be called `gen` is not.

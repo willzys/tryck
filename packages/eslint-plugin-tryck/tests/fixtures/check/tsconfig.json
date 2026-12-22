@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "types": [],
+    "paths": { "tryck": ["../../../../../src/index.ts"] }
+  },
+  "include": ["use-case.ts", "route.ts"]
+}

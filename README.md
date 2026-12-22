@@ -93,15 +93,16 @@ const status = await match(findActiveUser(id), {
 
 ## Common mistakes
 
-- **`yield` instead of `yield*`.** Only `yield*` unwraps a result; a plain `yield` is a type error.
-- **A missing `await`.** In an `async function*`, write `yield* await findUser(id)`: `yield*` cannot take a promise.
+- **A result nobody reads.** `deleteTicket(id)` with no `await` and no use of its return value drops the `Err`, and the caller carries on as if it succeeded. [eslint-plugin-tryck](packages/eslint-plugin-tryck) reports it, and the mistakes below marked Lint; discard a result on purpose with `void`.
+- **`yield` instead of `yield*`.** Only `yield*` unwraps a result; a plain `yield` is a type error. Lint: `tryck/require-yield-star`.
+- **A missing `await`.** In an `async function*`, write `yield* await findUser(id)`: `yield*` cannot take a promise. Lint: `tryck/require-await-in-async-gen`.
 - **`yield*` inside a callback.** `map` and `forEach` take ordinary functions, so the compiler reports `Cannot find name 'yield'`. Use `for (const id of ids)` to go one at a time, or `yield* await all(ids.map(findUser))` to run them together.
 - **`this` inside `gen`.** A `function*` has its own `this`. In a method, read what you need before it: `const { db } = this`.
-- **A floating promise in `gen`.** A call you neither `await` nor `yield*` runs on its own, and its rejection reaches nobody. Await it, or collect it with `all`.
+- **A floating promise in `gen`.** A call you neither `await` nor `yield*` runs on its own, and its rejection reaches nobody. Await it, or collect it with `all`. Lint: `tryck/no-floating-in-gen`.
 - **Promises started too early.** `const user = findUser(id)` followed by another `await` leaves `user` unobserved: if it rejects meanwhile, nothing is listening. Start the promises inside the `all` call.
 - **Throwing from a callback.** `attempt` catches what `fn` throws while it runs. A throw inside `setTimeout` or an event handler happens later, outside it: wrap the callback itself.
 - **A function that is sometimes async.** A cache that returns a value on a hit and a promise on a miss gives `attempt` both, and the type becomes a union. Make `fn` `async`.
-- **A guard without `return`.** `if (!user) yield* err(e)` does not narrow `user`; write `return yield* err(e)`.
+- **A guard without `return`.** `if (!user) yield* err(e)` does not narrow `user`; write `return yield* err(e)`. Lint: `tryck/return-yield-err`.
 - **Mixing native and tagged errors.** `SyntaxError` adds nothing to `Error`, so a union with tagged errors collapses into `Error`. Translate it first: `[SyntaxError, InvalidJson]`.
 - **`yield*` on a result from JSON.** `yield*` needs an iterator, so rebuild it first: `yield* revive(r, { NotFound })`. Every other function takes plain results as they are.
 - **Catching `TypeError`.** It is what a typo or a lost `this` throws; catching it turns bugs into expected failures.

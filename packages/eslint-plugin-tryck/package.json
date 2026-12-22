@@ -1,0 +1,72 @@
+{
+  "name": "eslint-plugin-tryck",
+  "version": "0.1.0",
+  "description": "ESLint rules for tryck, and a tryck-check command for oxlint projects: a Result nobody reads is an Err that vanishes",
+  "keywords": [
+    "eslint",
+    "eslintplugin",
+    "result",
+    "tryck",
+    "typescript"
+  ],
+  "homepage": "https://github.com/willzys/tryck/tree/main/packages/eslint-plugin-tryck#readme",
+  "bugs": {
+    "url": "https://github.com/willzys/tryck/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Willian",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/willzys/tryck.git",
+    "directory": "packages/eslint-plugin-tryck"
+  },
+  "bin": {
+    "tryck-check": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p .",
+    "typecheck": "tsc -p tsconfig.tests.json",
+    "test": "bun test ./tests",
+    "selfcheck": "cd ../.. && packages/eslint-plugin-tryck/node_modules/.bin/eslint -c packages/eslint-plugin-tryck/eslint.repo.config.js src tests && node packages/eslint-plugin-tryck/dist/cli.js",
+    "check": "bun run build && bun run typecheck && bun run test && bun run selfcheck",
+    "prepublishOnly": "bun run check"
+  },
+  "dependencies": {
+    "@typescript-eslint/utils": "^8.72.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "@typescript-eslint/parser": "^8.72.1",
+    "@typescript-eslint/rule-tester": "^8.72.1",
+    "eslint": "^10.14.0",
+    "typescript": "5"
+  },
+  "peerDependencies": {
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^9.0.0 || ^10.0.0",
+    "typescript": ">=5.0.0 <6.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@typescript-eslint/parser": {
+      "optional": true
+    },
+    "eslint": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
