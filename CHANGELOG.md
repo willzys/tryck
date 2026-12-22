@@ -7,6 +7,7 @@
 - `match`, `recover`, `mapErr`, `unwrap` and `all` throw a `TypeError` for a value that is not a result: `expected a result; wrap the value in ok() or the error in err()`. They used to treat it as an `Err` of `undefined`.
 - `gen` names the fix when its body uses a plain `yield`, or is not a `function*`, both at compile time and when it runs.
 - `gen` awaits a promise returned from an `async function*` on Bun too. `return findUser(id)` used to give an `Ok` holding the promise there, even when it resolved to an `Err`.
+- `gen` keeps its error types when the body returns `any`, such as the value of `JSON.parse`. They used to become `unknown`, so `match` and `recover` refused every tag.
 - `gen` accepts a `function*` that returns `any`, such as the value of `JSON.parse`. It used to ask for `async function*`.
 - `revive` takes an `ok()` or `err()` whose `undefined` was dropped by JSON.
 - `match` names the missing tag when a table has no `err`: `Property 'EmailTaken' is missing`. It used to ask for an `err` fallback instead.

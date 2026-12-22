@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, test } from 'bun:test'
 
 import { err, gen, ok } from '../../src'
 
-import type { Result } from '../../src'
+import type { ErrorOf, Result } from '../../src'
 
 const half = (value: number): Result<number, 'odd'> =>
   value % 2 === 0 ? ok(value / 2) : err('odd')
@@ -261,6 +261,25 @@ describe('gen', () => {
 
     expect(await failed).toEqual(err('odd'))
     expect(await passed).toEqual(ok(8))
+  })
+
+  test('keeps the errors of a body that returns any', async () => {
+    const sync = gen(function* () {
+      yield* half(8)
+
+      return JSON.parse('5')
+    })
+
+    const later = gen(async function* () {
+      yield* half(1)
+
+      return JSON.parse('5')
+    })
+
+    expectTypeOf<ErrorOf<typeof sync>>().toEqualTypeOf<'odd'>()
+    expectTypeOf<ErrorOf<Awaited<typeof later>>>().toEqualTypeOf<'odd'>()
+    expect(sync).toEqual(ok(5))
+    expect(await later).toEqual(err('odd'))
   })
 
   test('runs async bodies', async () => {

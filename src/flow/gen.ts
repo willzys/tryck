@@ -24,14 +24,17 @@ type Mistake<Body> = unknown extends Body
       ? Hint<'tryck: use yield* inside gen, not yield'>
       : Hint<'tryck: gen takes a function* or async function*'>
 
+// ErrorOf<any> is unknown, which would swallow the errors yielded before it.
+type ReturnedError<T> = IsAny<T> extends true ? never : ErrorOf<T>
+
 // Result is spelled out here, so the editor shows it instead of an alias.
 type Ran<Body> =
   IsAny<Body> extends true
     ? Promise<Result<Unwrapped<Body>, ErrorOf<Body>>>
     : Body extends AsyncGenerator<infer Y, infer T>
-      ? Promise<Result<Unwrapped<T>, ErrorOf<Y> | ErrorOf<T>>>
+      ? Promise<Result<Unwrapped<T>, ErrorOf<Y> | ReturnedError<T>>>
       : Body extends Generator<infer Y, infer T>
-        ? Result<Unwrapped<T>, ErrorOf<Y> | ErrorOf<T>>
+        ? Result<Unwrapped<T>, ErrorOf<Y> | ReturnedError<T>>
         : never
 
 const finish = <T>(value: T): T | Ok<T> =>
