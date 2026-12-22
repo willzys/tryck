@@ -9,8 +9,6 @@ RuleTester.describe = describe
 
 RuleTester.it = it
 
-RuleTester.itOnly = it.only
-
 /** Parses each case as fixtures/file.ts, with types from tryck's source. */
 export const tester = new RuleTester({
   languageOptions: {
