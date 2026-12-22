@@ -199,6 +199,16 @@ describe('gen', () => {
     ).toBe(foreign)
   })
 
+  test('returns data shaped like a result when it is wrapped in ok', () => {
+    const reply = { error: 'invalid_auth', ok: false }
+
+    expect(
+      gen(function* () {
+        return ok(reply)
+      })
+    ).toEqual(ok(reply))
+  })
+
   test('wraps returned values that only look like results', () => {
     const response = new Response('body')
 

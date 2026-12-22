@@ -38,6 +38,32 @@ const handle = (request: Request) =>
 Bun.serve({ routes: { '/signup': { POST: handle } } })
 ```
 
+## Reporting every failure
+
+`all` stops at the first `Err`. A form should list everything wrong with it, so read the errors of each check before leaving:
+
+```ts
+import { all, err, ok, taggedError } from 'tryck'
+
+class FieldInvalid extends taggedError('FieldInvalid')<{ field: string }> {}
+
+const checkName = (name: string) =>
+  name ? ok(name) : err(new FieldInvalid({ field: 'name' }))
+
+const checkAge = (age: number) =>
+  age >= 18 ? ok(age) : err(new FieldInvalid({ field: 'age' }))
+
+const checkForm = (form: { name: string; age: number }) => {
+  const checks = [checkName(form.name), checkAge(form.age)] as const
+  const passed = all(checks)
+  if (passed.ok) return passed
+  return err(checks.flatMap(check => (check.ok ? [] : [check.error])))
+}
+// Result<[string, number], FieldInvalid[]>
+```
+
+When one schema covers the whole form, `parse` already does this: its `ValidationError` lists every issue.
+
 ## Notes
 
 - `match` takes the promise from `signUp` directly, so `handle` returns `Promise<Response>` with no `await`.
