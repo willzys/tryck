@@ -1,8 +1,8 @@
 import { Ok } from '../core/result'
-import { isResult, isThenable } from '../utils/inspect'
+import { isIterating, isResult, isThenable } from '../utils/inspect'
 
 import type { Err, ErrorOf, Result } from '../core/result'
-import type { Hint, IsAny } from '../utils/dispatch'
+import type { Async, Hint, IsAny } from '../utils/dispatch'
 
 type Unwrapped<T> =
   T extends Ok<infer V> ? V : T extends Err<unknown> ? never : T
@@ -12,10 +12,19 @@ type Outcome<Y, T> = Result<Unwrapped<T>, ErrorOf<Y> | ErrorOf<T>>
 // A sync body returning a promise means a missing async.
 type RejectPromise<Body> =
   Body extends Generator<unknown, infer T>
-    ? [Extract<T, PromiseLike<unknown>>] extends [never]
+    ? [IsAny<T> extends true ? never : Async<T>] extends [never]
       ? object
       : Hint<'tryck: use async function* to return a promise'>
     : object
+
+// TypeScript before 7 can infer unknown here, so that hint covers both mistakes.
+type Mistake<Body> = unknown extends Body
+  ? Hint<'tryck: gen takes a function* or async function*, with yield* and not yield inside'>
+  : [Body] extends [Generator<Err<unknown>> | AsyncGenerator<Err<unknown>>]
+    ? RejectPromise<Body>
+    : [Body] extends [Generator | AsyncGenerator]
+      ? Hint<'tryck: use yield* inside gen, not yield'>
+      : Hint<'tryck: gen takes a function* or async function*'>
 
 type Ran<Body> =
   IsAny<Body> extends true
@@ -87,10 +96,17 @@ export function gen<
   Body extends Generator<Err<unknown>> | AsyncGenerator<Err<unknown>>
 >(body: (() => Body) & RejectPromise<Body>): Ran<Body>
 
+// Listed last, so an invalid body is reported here with the fix.
+export function gen<Body>(body: (() => Body) & Mistake<Body>): never
+
 export function gen<Y, T>(
   body: () => Generator<Y, T | undefined> | AsyncGenerator<Y, T | undefined>
 ): ReturnType<typeof run<Y, T>> | ReturnType<typeof runAsync<Y, T>> {
   const steps = body()
+
+  if (!isIterating(steps)) {
+    throw new TypeError('tryck: gen takes a function* or async function*')
+  }
 
   return Symbol.asyncIterator in steps ? runAsync(steps) : run(steps)
 }

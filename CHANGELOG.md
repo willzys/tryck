@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- `match`, `recover`, `mapErr`, `unwrap` and `all` throw a `TypeError` for a value that is not a result: `expected a result; wrap the value in ok() or the error in err()`. They used to treat it as an `Err` of `undefined`.
+- `gen` names the fix when its body uses a plain `yield`, or is not a `function*`, both at compile time and when it runs.
+- `gen` accepts a `function*` that returns `any`, such as the value of `JSON.parse`. It used to ask for `async function*`.
+- `revive` takes an `ok()` or `err()` whose `undefined` was dropped by JSON.
+
 ## 0.2.1
 
 ### Changes

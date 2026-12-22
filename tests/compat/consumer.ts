@@ -112,3 +112,12 @@ export class Login extends taggedError('Login')<{ token: string }> {
     return { _tag: this._tag }
   }
 }
+
+export const plainYield = () =>
+  // @ts-expect-error: yield a result with yield*, not yield
+  gen(function* () {
+    yield ok(1)
+  })
+
+// @ts-expect-error: gen takes a function* or async function*
+export const plainBody = () => gen(() => ok(1))
