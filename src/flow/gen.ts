@@ -74,10 +74,13 @@ const run = <Y, T>(steps: Generator<Y, T | undefined>) => {
   return step.done ? finishSync(step.value) : drain(steps, stopped(step.value))
 }
 
+// Bun does not await the value an async generator returns.
 const runAsync = async <Y, T>(steps: AsyncGenerator<Y, T | undefined>) => {
   const step = await steps.next()
 
-  return step.done ? finish(step.value) : drainAsync(steps, stopped(step.value))
+  return step.done
+    ? finish(await step.value)
+    : drainAsync(steps, stopped(step.value))
 }
 
 /**
