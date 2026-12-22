@@ -248,6 +248,21 @@ describe('gen', () => {
     expect(result).toEqual(ok(5))
   })
 
+  test('awaits a promise returned from an async body', async () => {
+    const later = <V>(value: V) => Promise.resolve(value)
+
+    const failed = gen(async function* () {
+      return later(half(1))
+    })
+
+    const passed = gen(async function* () {
+      return later(8)
+    })
+
+    expect(await failed).toEqual(err('odd'))
+    expect(await passed).toEqual(ok(8))
+  })
+
   test('runs async bodies', async () => {
     const result = gen(async function* () {
       const value = yield* await Promise.resolve(half(8))
