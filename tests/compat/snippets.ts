@@ -3,7 +3,8 @@
 //
 // The blocks of one document run in order and see each other's names, as a
 // reader would. Each block opens a nested scope, so a later block may
-// redeclare a name to show a variation. Imports are hoisted and merged.
+// redeclare a name to show a variation. A block with imports starts a new
+// module.
 // Names a snippet takes from the reader's code, such as `db` or `findUser`,
 // are declared in `snippets.d.ts`. A document with no imports at all, such as
 // the API reference or the JSDoc, gets every export of tryck. A block that
@@ -51,7 +52,8 @@ const example = /^ \* @example\n(?<body>(?: \*.*\n)+?) \*\//gmu
 const exportLine =
   /^export (?<kind>type )?\{(?<names>[^}]+)\} from '\.\/(?<from>[^']+)'/gmu
 
-const importLine = /^import \{ (?<names>[^}]+) \} from '(?<from>[^']+)'$/u
+const importLine =
+  /^import (?<kind>type )?\{ (?<names>[^}]+) \} from '(?<from>[^']+)'$/u
 
 const documented =
   /\/\*\*(?<doc>(?:(?!\*\/)[\s\S])*)\*\/\nexport declare (?:function|const) (?<name>\w+)/gu
@@ -96,15 +98,19 @@ const exampleBlocks = (file: string, text: string): Block[] =>
     line: lineAt(text, match.index) + 1
   }))
 
-const markdownDocuments = async (): Promise<Document[]> => {
-  const examples = await readdir(path.join(root, 'examples'))
+const pages = async (folder: string) => {
+  const names = await readdir(path.join(root, folder))
 
+  return names.flatMap(name =>
+    name.endsWith('.md') ? [`${folder}/${name}`] : []
+  )
+}
+
+const markdownDocuments = async (): Promise<Document[]> => {
   const files = [
     'README.md',
-    'docs/api.md',
-    ...examples.flatMap(name =>
-      name.endsWith('.md') ? [`examples/${name}`] : []
-    )
+    ...(await pages('docs')),
+    ...(await pages('examples'))
   ]
 
   const texts = await Promise.all(files.map(read))
@@ -151,7 +157,9 @@ const hoist = (imports: Map<string, Set<string>>, code: string) => {
 
   const merged = imports.get(found.from) ?? new Set<string>()
 
-  for (const name of split(found.names)) merged.add(name)
+  for (const name of split(found.names)) {
+    merged.add(`${found.kind ?? ''}${name}`)
+  }
 
   imports.set(found.from, merged)
 
@@ -246,11 +254,33 @@ const exports = await exported()
 const markdown = await markdownDocuments()
 const documents = [...markdown, await jsdocDocument(exports)]
 
+// A block with its own imports starts a new module, so two libraries that
+// export the same names can share a page.
+const segments = (document: Document): Document[] => {
+  if (document.implicit) return [document]
+
+  const parts: { blocks: Block[]; name: string }[] = []
+
+  for (const block of document.blocks) {
+    const last = parts.at(-1)
+
+    if (last && !/^import /mu.test(block.code)) {
+      last.blocks.push(block)
+    } else {
+      parts.push({ blocks: [block], name: `${document.name}.${parts.length}` })
+    }
+  }
+
+  return parts.map(part => ({ ...document, ...part }))
+}
+
 const modules = new Map(
-  documents.map(document => [
-    `${document.name.replaceAll('/', '__')}.ts`,
-    moduleOf(document, exports)
-  ])
+  documents
+    .flatMap(segments)
+    .map(document => [
+      `${document.name.replaceAll('/', '__')}.ts`,
+      moduleOf(document, exports)
+    ])
 )
 
 await rm(out, { force: true, recursive: true })

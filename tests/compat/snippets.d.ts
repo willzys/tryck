@@ -1,12 +1,19 @@
 // Names the documentation snippets take from the reader's own code.
 
-import type { Issue, Result, Schema, Tagged } from 'tryck'
+import type { Result, Tagged } from 'tryck'
+import type { z } from 'zod'
 
 type Translated<Tag extends string> = Tagged<Tag>
 
 type TranslatedClass<Tag extends string> = new (fields?: {
   readonly cause?: unknown
 }) => Translated<Tag>
+
+interface Message {
+  readonly message: string
+}
+
+type Reply = Response | User | Promise<Response | User>
 
 interface DbFailure extends Error {
   readonly code: string
@@ -51,6 +58,7 @@ declare global {
   const pool: { connect: () => Promise<PoolClient> }
 
   const db: {
+    transaction: <T>(run: (tx: Transaction) => Promise<T>) => Promise<T>
     findUser: (id: string) => Promise<User | undefined>
     insertUser: (fields: { readonly email: string }) => Promise<User>
   }
@@ -64,11 +72,52 @@ declare global {
   const EmailTaken: TranslatedClass<'EmailTaken'>
   const Unauthorized: TranslatedClass<'Unauthorized'>
 
-  const Signup: Schema<
-    unknown,
-    | { readonly value: { email: string; password: string } }
-    | { readonly issues: readonly Issue[] }
-  >
+  const Signup: z.ZodObject<{ email: z.ZodEmail; password: z.ZodString }>
+
+  interface Transaction {
+    insertUser: (fields: { readonly email: string }) => Promise<User>
+  }
+
+  const DrizzleQueryError: new (message?: string) => Error
+
+  const app: {
+    get: (
+      path: string,
+      handler: (context: {
+        readonly params: Readonly<Record<string, string>>
+        readonly status: (code: number, body?: Message) => Response
+      }) => Reply
+    ) => typeof app
+    onError: (
+      handler: (context: {
+        readonly error: unknown
+        readonly status: (code: number, body?: Message) => Response
+      }) => Response | undefined
+    ) => typeof app
+  }
+
+  interface Session {
+    readonly token: string
+  }
+
+  const authClient: {
+    signIn: {
+      email: (body: {
+        readonly email: string
+        readonly password: string
+      }) => Promise<
+        | { readonly data: Session; readonly error: null }
+        | {
+            readonly data: null
+            readonly error: {
+              readonly code?: string
+              readonly message?: string
+              readonly status: number
+            }
+          }
+      >
+    }
+  }
 
   const findUser: (id: string) => Promise<Result<User, NotFoundError>>
   const findPlan: (id: string) => Promise<Result<Plan, NotFoundError>>

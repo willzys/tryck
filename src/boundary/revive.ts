@@ -50,7 +50,7 @@ const rebuild = ({ error }: Failed, classes: Classes): Error => {
 
 /**
  * Rebuilds a result that came from JSON, with its error as an instance of
- * its class.
+ * its class. It trusts the fields: validate data from outside with parse.
  *
  * @example
  * const result = revive(JSON.parse(text), { NotFound, Banned })

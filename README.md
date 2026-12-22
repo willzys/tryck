@@ -77,6 +77,7 @@ const status = await match(findActiveUser(id), {
 - **A floating promise in `gen`.** A call you neither `await` nor `yield*` runs on its own, and its rejection reaches nobody. Await it, or collect it with `all`.
 - **Promises started too early.** `const user = findUser(id)` followed by another `await` leaves `user` unobserved: if it rejects meanwhile, nothing is listening. Start the promises inside the `all` call.
 - **Throwing from a callback.** `attempt` catches what `fn` throws while it runs. A throw inside `setTimeout` or an event handler happens later, outside it: wrap the callback itself.
+- **A function that is sometimes async.** A cache that returns a value on a hit and a promise on a miss gives `attempt` both, and the type becomes a union. Make `fn` `async`.
 - **A guard without `return`.** `if (!user) yield* err(e)` does not narrow `user`; write `return yield* err(e)`.
 - **Mixing native and tagged errors.** `SyntaxError` adds nothing to `Error`, so a union with tagged errors collapses into `Error`. Translate it first: `[SyntaxError, InvalidJson]`.
 - **`yield*` on a result from JSON.** `yield*` needs an iterator, so rebuild it first: `yield* revive(r, { NotFound })`. Every other function takes plain results as they are.
@@ -106,17 +107,15 @@ Every function that takes a `Result` also takes a `Promise` of one.
 | `unwrap(result)` | Get the value or throw the error |
 | `taggedError(tag)` | Define an error class with a `_tag` |
 
-Every function with examples: [docs/api.md](docs/api.md).
+Every function with examples: [docs/api.md](docs/api.md). With Drizzle, Elysia, Better Auth and other libraries: [docs/interop.md](docs/interop.md).
 
 ## Examples
 
 - [A simple example](examples/basic.md): parse, look up and answer.
 - [From try/catch](examples/from-try-catch.md): the same code, before and after.
 - [An HTTP handler](examples/http-handler.md): validate a request and map every error to a status.
-- [Database errors](examples/database.md): catch only the failures you expect.
-- [Transactions](examples/transactions.md): release the connection on every exit path, and recover with a savepoint.
+- [Database errors](examples/database.md): catch only the failures you expect, and keep transactions clean on every exit path.
 - [Timeouts and retries](examples/timeouts-and-retries.md): cancel a slow call, and retry only what is safe to retry.
-- [Caching a lookup](examples/cache.md): keep a cached function always async.
 
 ## Design
 
@@ -135,6 +134,8 @@ Every function with examples: [docs/api.md](docs/api.md).
 | Method chaining | no | yes | yes | yes | pipe |
 | Tagged errors | yes | no | yes | no | yes |
 | Scope | Result | Result | Result | Result | runtime |
+
+The same handler written with tryck, neverthrow and better-result: [docs/comparison.md](docs/comparison.md).
 
 ## License
 
