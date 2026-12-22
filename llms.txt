@@ -32,6 +32,6 @@ Fourteen functions, no methods, no runtime. Import everything from `tryck`.
 
 ## Docs
 
-- [README](https://github.com/willzys/tryck#readme): a three-step tutorial and the common mistakes
+- [README](https://github.com/willzys/tryck#readme): a four-step tutorial and the common mistakes
 - [API reference](https://github.com/willzys/tryck/blob/main/docs/api.md): every function with examples
 - [Examples](https://github.com/willzys/tryck/tree/main/examples): complete recipes

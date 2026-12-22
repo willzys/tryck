@@ -97,6 +97,8 @@ const signUp = (body: unknown) =>
   }) // Promise<Result<User, ValidationError | EmailTaken>>
 ```
 
+A returned value counts as a result by its shape, so data such as `{ ok: false, error: 'invalid_auth' }`, which some HTTP APIs answer with, would be taken for an `Err`. Wrap it to return it as a value: `return ok(reply)`.
+
 ## `all(results)`
 
 Collects a tuple of results, or promises of them, into one. The first `Err` in input order wins, and it is returned as soon as every item before it is an `Ok`, without waiting for the items after it. A rejection rejects right away, as with `Promise.all`. Nothing is cancelled: the remaining items keep running, and a rejection among them that comes after `all` has returned is raised as an unhandled rejection, so a defect is never lost.

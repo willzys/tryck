@@ -145,6 +145,22 @@ describe('readme api examples', () => {
   })
 })
 
+describe('readme first step', () => {
+  test('returns a result to check', () => {
+    const parsePort = (input: string) => {
+      const port = Number(input)
+
+      return Number.isInteger(port) ? ok(port) : err('not a number')
+    }
+
+    expectTypeOf(parsePort('8080')).toEqualTypeOf<
+      Result<number, 'not a number'>
+    >()
+    expect(parsePort('8080')).toEqual(ok(8080))
+    expect(parsePort('http')).toEqual(err('not a number'))
+  })
+})
+
 describe('readme recovery and parsing', () => {
   test('recover drops the handled tag', async () => {
     const guest: User = { banned: false, profile: { name: 'Guest' } }

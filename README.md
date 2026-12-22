@@ -14,9 +14,30 @@ ESM only. Requires TypeScript 5.0 or newer and an ES2022 runtime. Tested on Node
 
 ## Quick start
 
-Learn it in three steps; each one is useful on its own. To practice, fix the [exercises](learn/README.md): eight short files that the compiler and tests check for you.
+Learn it in four steps; each one is useful on its own. To practice, fix the [exercises](learn/README.md): eight short files that the compiler and tests check for you.
 
-### 1. Replace a `try/catch`
+### 1. Return a result
+
+```ts
+import { err, ok } from 'tryck'
+
+const parsePort = (input: string) => {
+  const port = Number(input)
+  return Number.isInteger(port) ? ok(port) : err('not a number')
+}
+
+const port = parsePort('8080')
+
+if (port.ok) {
+  port.value // 8080
+} else {
+  port.error // 'not a number'
+}
+```
+
+A function that can fail returns `ok(value)` or `err(error)` instead of throwing. The caller gets plain data, `{ ok: true, value }` or `{ ok: false, error }`, and TypeScript does not let it read `value` before checking `ok`. The next steps are shorter ways to write that check.
+
+### 2. Replace a `try/catch`
 
 ```ts
 import { attempt, match } from 'tryck'
@@ -29,9 +50,9 @@ const settings = match(config, {
 })
 ```
 
-Only `SyntaxError` is caught: any other error, such as a bug in your own code, still throws and reaches your error tracker instead of silently becoming `defaults`.
+`attempt` runs the function and returns a result, and `match` turns it into a value. Only `SyntaxError` is caught: any other error, such as a bug in your own code, still throws and reaches your error tracker instead of silently becoming `defaults`.
 
-### 2. Chain steps that can fail
+### 3. Chain steps that can fail
 
 ```ts
 import { gen } from 'tryck'
@@ -46,7 +67,7 @@ const loadAccount = (id: string) =>
 
 `yield*` gives back the value of an `Ok` or stops at the first `Err`, like Rust's `?`. No `if` after each step, and the errors of every step end up in the type.
 
-### 3. Name your errors
+### 4. Name your errors
 
 ```ts
 import { err, gen, match, taggedError } from 'tryck'
@@ -116,7 +137,8 @@ Every function with examples: [docs/api.md](docs/api.md). With Drizzle, Elysia, 
 
 - [A simple example](examples/basic.md): parse, look up and answer.
 - [From try/catch](examples/from-try-catch.md): the same code, before and after.
-- [An HTTP handler](examples/http-handler.md): validate a request and map every error to a status.
+- [An HTTP handler](examples/http-handler.md): validate a request, map every error to a status, and report every invalid field at once.
+- [Files and fetch](examples/files-and-fetch.md): a file that may not exist, and a request that may fail.
 - [Database errors](examples/database.md): catch only the failures you expect, and keep transactions clean on every exit path.
 - [Timeouts and retries](examples/timeouts-and-retries.md): cancel a slow call, and retry only what is safe to retry.
 
