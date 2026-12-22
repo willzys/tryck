@@ -6,8 +6,9 @@
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
+    "jsx": "preserve",
     "types": [],
     "paths": { "tryck": ["../../../../../src/index.ts"] }
   },
-  "include": ["use-case.ts", "route.ts"]
+  "include": ["use-case.ts", "route.ts", "button.tsx"]
 }

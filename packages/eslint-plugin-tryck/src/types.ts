@@ -44,6 +44,17 @@ const isResult = (checker: ts.TypeChecker, type: ts.Type): boolean => {
   return rest.length > 0 && rest.every(member => isOutcome(checker, member))
 }
 
+/** A result, or a promise of one, that cannot also be undefined or falsy. */
+export const isAlwaysResult = (
+  checker: ts.TypeChecker,
+  type: ts.Type
+): boolean => {
+  const awaited = checker.getAwaitedType(type) ?? type
+  const members = awaited.isUnion() ? awaited.types : [awaited]
+
+  return members.every(member => isOutcome(checker, member))
+}
+
 // An array or tuple of results, such as what Promise.all resolves with.
 const elementsOf = (checker: ts.TypeChecker, type: ts.Type) => {
   if (!checker.isArrayType(type) && !checker.isTupleType(type)) return []

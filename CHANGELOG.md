@@ -4,7 +4,7 @@
 
 ### Changes
 
-- New `eslint-plugin-tryck` package, versioned on its own. It reports results nobody reads and four other common mistakes, in ESLint, or through oxlint and a `tryck-check` command.
+- New `eslint-plugin-tryck` package, versioned on its own. It reports results nobody reads, results used as a condition or returned from a transaction, and five other common mistakes, in ESLint, or through oxlint and a `tryck-check` command.
 
 ## 0.2.2
 

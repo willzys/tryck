@@ -1,21 +1,27 @@
 import ts from 'typescript'
 
+import {
+  alwaysTrue,
+  committingCallbacks,
+  ignoredCallbacks,
+  messages,
+  unwrapped
+} from './checks.ts'
 import { settles } from './types.ts'
 
-/** What must-use-result says, in ESLint and in tryck-check alike. */
-export const droppedMessage =
-  'tryck: this result is dropped, and an Err in it vanishes; return it, yield* it, handle it with match or recover, or discard it on purpose with void'
-
-export interface Dropped {
+export interface Problem {
   readonly column: number
   readonly file: string
   readonly line: number
+  readonly message: string
+  readonly rule: string
 }
 
-const unwrapped = (expression: ts.Expression): ts.Expression =>
-  ts.isParenthesizedExpression(expression)
-    ? unwrapped(expression.expression)
-    : expression
+interface Finding {
+  readonly message: string
+  readonly node: ts.Node
+  readonly rule: string
+}
 
 // x = result keeps the result, even though the statement has its type.
 const keeps = (expression: ts.Expression) => {
@@ -38,36 +44,70 @@ const partsOf = (expression: ts.Expression): ts.Expression[] => {
     : [expression]
 }
 
+const droppedParts = (checker: ts.TypeChecker, node: ts.Node) => {
+  if (!ts.isExpressionStatement(node)) return []
+
+  return partsOf(node.expression).filter(
+    part => !keeps(part) && settles(checker, checker.getTypeAtLocation(part))
+  )
+}
+
+const findingsAt = (checker: ts.TypeChecker, node: ts.Node): Finding[] => {
+  const condition = alwaysTrue(checker, node)
+
+  return [
+    ...droppedParts(checker, node).map(part => ({
+      message: messages.dropped,
+      node: part,
+      rule: 'must-use-result'
+    })),
+    ...ignoredCallbacks(checker, node).map(argument => ({
+      message: messages.ignored,
+      node: argument,
+      rule: 'must-use-result'
+    })),
+    ...committingCallbacks(checker, node).map(argument => ({
+      message: messages.commits,
+      node: argument,
+      rule: 'no-result-in-transaction'
+    })),
+    ...(condition
+      ? [
+          {
+            message: messages.always,
+            node: condition,
+            rule: 'no-result-in-condition'
+          }
+        ]
+      : [])
+  ]
+}
+
 /**
- * Finds every statement of the program's own files whose value is a result,
- * or a promise of one, as must-use-result does, with no ESLint.
+ * Runs the rules that need types on the program's own files, with no ESLint.
  */
-export const findDropped = (program: ts.Program): Dropped[] => {
+export const findProblems = (program: ts.Program): Problem[] => {
   const checker = program.getTypeChecker()
   const roots = new Set(program.getRootFileNames().map(ts.sys.resolvePath))
-  const found: Dropped[] = []
+  const found: Problem[] = []
 
   for (const file of program.getSourceFiles()) {
     if (!roots.has(ts.sys.resolvePath(file.fileName))) continue
 
-    const visit = (node: ts.Node) => {
-      const parts = ts.isExpressionStatement(node)
-        ? partsOf(node.expression)
-        : []
+    const visit = (visited: ts.Node) => {
+      for (const { message, node, rule } of findingsAt(checker, visited)) {
+        const start = file.getLineAndCharacterOfPosition(node.getStart(file))
 
-      for (const part of parts) {
-        if (!keeps(part) && settles(checker, checker.getTypeAtLocation(part))) {
-          const start = file.getLineAndCharacterOfPosition(part.getStart(file))
-
-          found.push({
-            column: start.character + 1,
-            file: file.fileName,
-            line: start.line + 1
-          })
-        }
+        found.push({
+          column: start.character + 1,
+          file: file.fileName,
+          line: start.line + 1,
+          message,
+          rule
+        })
       }
 
-      ts.forEachChild(node, visit)
+      ts.forEachChild(visited, visit)
     }
 
     visit(file)

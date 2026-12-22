@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test'
 
 import ts from 'typescript'
 
-import { droppedMessage, findDropped } from '../src/check.ts'
+import { findProblems } from '../src/check.ts'
+import { messages } from '../src/checks.ts'
 
 const fixtures = new URL('fixtures/check/', import.meta.url).pathname
 
@@ -29,24 +30,32 @@ const cli = (...args: string[]) => {
   return { code: run.exitCode, out: run.stdout.toString() }
 }
 
-describe('findDropped', () => {
+describe('findProblems', () => {
   test('finds results dropped from another file, awaited or not', () => {
-    const dropped = findDropped(programOf('tsconfig.json'))
+    const dropped = findProblems(programOf('tsconfig.json'))
 
     expect(
-      dropped.map(({ column, file, line }) => ({
+      dropped.map(({ column, file, line, rule }) => ({
         column,
         file: file.slice(fixtures.length),
-        line
+        line,
+        rule
       }))
     ).toEqual([
-      { column: 3, file: 'route.ts', line: 6 },
-      { column: 3, file: 'route.ts', line: 7 }
+      { column: 3, file: 'route.ts', line: 6, rule: 'must-use-result' },
+      { column: 3, file: 'route.ts', line: 7, rule: 'must-use-result' },
+      { column: 42, file: 'button.tsx', line: 13, rule: 'must-use-result' },
+      {
+        column: 22,
+        file: 'button.tsx',
+        line: 23,
+        rule: 'no-result-in-condition'
+      }
     ])
   })
 
   test('skips files outside the project, such as tryck itself', () => {
-    expect(findDropped(programOf('clean.json'))).toEqual([])
+    expect(findProblems(programOf('clean.json'))).toEqual([])
   })
 })
 
@@ -56,9 +65,9 @@ describe('tryck-check', () => {
 
     expect(code).toBe(1)
     expect(out).toContain(
-      `tests/fixtures/check/route.ts:6:3  tryck(must-use-result): ${droppedMessage}`
+      `tests/fixtures/check/route.ts:6:3  tryck(must-use-result): ${messages.dropped}`
     )
-    expect(out.trim().split('\n')).toHaveLength(2)
+    expect(out.trim().split('\n')).toHaveLength(4)
   })
 
   test('exits with 0 when every result is used', () => {
@@ -72,7 +81,7 @@ describe('tryck-check', () => {
     const { code, out } = cli('-p', 'tests/fixtures/check/solution.json')
 
     expect(code).toBe(1)
-    expect(out.trim().split('\n')).toHaveLength(2)
+    expect(out.trim().split('\n')).toHaveLength(4)
   })
 
   test('exits with 2 when the project has no files', () => {

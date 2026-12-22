@@ -21,7 +21,7 @@ export const tester = new RuleTester({
 
 /** The real types, from the source of tryck. */
 export const tryck = `
-import { all, attempt, err, gen, mapErr, match, ok, recover, taggedError } from 'tryck'
+import { all, attempt, err, gen, mapErr, match, ok, recover, safe, taggedError, unwrap, when } from 'tryck'
 import * as T from 'tryck'
 import { gen as chain } from 'tryck'
 import type { Result } from 'tryck'

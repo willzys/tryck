@@ -1,10 +1,16 @@
 import { getParserServices } from '@typescript-eslint/utils/eslint-utils'
 
-import { droppedMessage } from '../check.ts'
+import { ignoredCallbacks, messages } from '../checks.ts'
 import { createRule } from '../create-rule.ts'
-import { settles } from '../types.ts'
+import { genBodyOf } from '../tryck.ts'
+import { isThenable, settles } from '../types.ts'
 
-import type { TSESTree } from '@typescript-eslint/utils'
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils'
+
+type Caller =
+  | TSESTree.CallExpression
+  | TSESTree.JSXExpressionContainer
+  | TSESTree.NewExpression
 
 // x = result keeps the result, even though the statement has its type.
 const keeps = (expression: TSESTree.Expression) =>
@@ -17,21 +23,80 @@ const partsOf = (expression: TSESTree.Expression) =>
     ? expression.expressions
     : [expression]
 
+// These take a prefix without parentheses.
+const bare = new Set(['AwaitExpression', 'CallExpression', 'Identifier'])
+
+type Suggestions = TSESLint.ReportSuggestionArray<'discard' | 'unwrap'>
+
+const suggestionsFor = (
+  context: Parameters<typeof genBodyOf>[0],
+  part: TSESTree.Expression,
+  isPromise: boolean
+): Suggestions => {
+  if (part.parent.type !== 'ExpressionStatement' || !bare.has(part.type)) {
+    return []
+  }
+
+  const unwraps = isPromise ? 'yield* await' : 'yield*'
+
+  const unwrap: Suggestions = [
+    {
+      data: { unwraps },
+      fix: fixer => fixer.insertTextBefore(part, `${unwraps} `),
+      messageId: 'unwrap'
+    }
+  ]
+
+  const discard: Suggestions = [
+    {
+      fix: fixer => fixer.insertTextBefore(part, 'void '),
+      messageId: 'discard'
+    }
+  ]
+
+  const body = genBodyOf(context, part)
+
+  // Only an async gen can await.
+  const canUnwrap = body && (body.async || !isPromise)
+
+  return canUnwrap ? [...unwrap, ...discard] : discard
+}
+
 export const mustUseResult = createRule({
   create: context => {
     const services = getParserServices(context)
     const checker = services.program.getTypeChecker()
 
-    return {
-      ExpressionStatement: statement => {
-        for (const part of partsOf(statement.expression)) {
-          if (keeps(part)) continue
+    const reportIgnored = (caller: Caller) => {
+      const node = services.esTreeNodeToTSNodeMap.get(caller)
 
-          if (settles(checker, services.getTypeAtLocation(part))) {
-            context.report({ messageId: 'dropped', node: part })
-          }
-        }
+      for (const argument of ignoredCallbacks(checker, node)) {
+        context.report({
+          messageId: 'ignored',
+          node: services.tsNodeToESTreeNodeMap.get(argument) ?? caller
+        })
       }
+    }
+
+    const reportDropped = (part: TSESTree.Expression) => {
+      const type = services.getTypeAtLocation(part)
+
+      if (keeps(part) || !settles(checker, type)) return
+
+      context.report({
+        messageId: 'dropped',
+        node: part,
+        suggest: suggestionsFor(context, part, isThenable(checker, type))
+      })
+    }
+
+    return {
+      CallExpression: reportIgnored,
+      ExpressionStatement: ({ expression }) => {
+        for (const part of partsOf(expression)) reportDropped(part)
+      },
+      JSXExpressionContainer: reportIgnored,
+      NewExpression: reportIgnored
     }
   },
   defaultOptions: [],
@@ -40,8 +105,12 @@ export const mustUseResult = createRule({
       description:
         'Require every Result, or promise of one, to be used, so an Err cannot vanish'
     },
+    hasSuggestions: true,
     messages: {
-      dropped: droppedMessage
+      discard: 'Discard it on purpose with void',
+      dropped: messages.dropped,
+      ignored: messages.ignored,
+      unwrap: 'Unwrap it with {{unwraps}}'
     },
     schema: [],
     type: 'problem'

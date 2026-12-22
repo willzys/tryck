@@ -28,7 +28,8 @@ oxlint loads ESLint plugins through `jsPlugins`, but hands them no type informat
 | --- | --- |
 | `require-yield-star` | oxlint, through `jsPlugins` |
 | `return-yield-err` | oxlint, through `jsPlugins` |
-| `must-use-result` | `tryck-check`, in CI or a pre-push hook |
+| `no-broad-catch` | oxlint, through `jsPlugins` |
+| `must-use-result`, `no-result-in-condition`, `no-result-in-transaction` | `tryck-check`, in CI or a pre-push hook |
 | `no-floating-in-gen` | oxlint's own `typescript/no-floating-promises`, with `--type-aware` |
 | `require-await-in-async-gen` | `tsc`, which rejects `yield*` on a promise (TS2504) |
 
@@ -42,6 +43,7 @@ bun add -d eslint-plugin-tryck typescript oxlint-tsgolint
   "rules": {
     "tryck/require-yield-star": "error",
     "tryck/return-yield-err": "error",
+    "tryck/no-broad-catch": "error",
     "typescript/no-floating-promises": "error"
   }
 }
@@ -57,7 +59,7 @@ Run oxlint with `--type-aware` for `no-floating-promises`, and add `tryck-check`
 }
 ```
 
-`tryck-check` reads `tsconfig.json`, or the file or directory given with `-p` or `--project`, follows its `references`, type-checks each project once and lists every dropped result, with the same message as `must-use-result`. It covers the files those tsconfigs include, and nothing else. It exits with 1 when it finds one and 2 when it cannot read the project. It does not report type errors, so run it after `tsc`. Leave the three typed rules out of `jsPlugins`: without types they stop with an error.
+`tryck-check` reads `tsconfig.json`, or the file or directory given with `-p` or `--project`, follows its `references`, type-checks each project once and lists what those three rules find, with the same messages. It covers the files those tsconfigs include, and nothing else. It exits with 1 when it finds one and 2 when it cannot read the project. It does not report type errors, so run it after `tsc`. Leave the rules that need types out of `jsPlugins`: without types they stop with an error.
 
 Both the ESLint rules and `tryck-check` read types through the JavaScript API of TypeScript, which TypeScript 7 does not have. On a project built with TypeScript 7, keep TypeScript 5 or 6 installed for them.
 
@@ -71,6 +73,8 @@ await deleteTicket(id) // reported: awaited, then dropped
 mapErr(deleteTicket(id), log) // reported: mapErr returns the result
 await Promise.all(ids.map(deleteTicket)) // reported: every Err in the array vanishes
 service?.deleteTicket(id) // reported: undefined carries no Err, the result does
+ids.forEach(id => deleteTicket(id)) // reported: forEach ignores what it gets back
+setTimeout(() => deleteTicket(id), 1000) // reported, as is onClick={() => deleteTicket(id)}
 ```
 
 A result counts by shape, not by name: `{ ok: true, value }` or `{ ok: false, error }`. Aliases, results from another copy of tryck and hand-written result types are all reported.
@@ -80,6 +84,40 @@ Use the result: return it, `yield*` it, assign it, or handle it with `match`, `r
 ```ts
 void warmCache() // dropped on purpose
 ```
+
+The editor offers `void`, and `yield*` or `yield* await` inside `gen`, as suggestions.
+
+## no-result-in-condition
+
+Reports a result used as a condition. A result is an object, so the condition holds for an `Err` too, and TypeScript accepts it:
+
+```ts
+if (await deleteTicket(id)) notify() // reported: runs when the delete failed
+const user = findCached(id) ?? guest // reported: never the guest
+if ((await deleteTicket(id)).ok) notify() // fine
+```
+
+A result that may be `undefined`, such as `Result<User, NotFound> | undefined`, can be checked. Needs type information.
+
+## no-result-in-transaction
+
+Reports a transaction callback that returns a result. Drizzle, Prisma, Knex and Kysely roll back when the callback throws, and an `Err` does not throw, so half the work commits:
+
+```ts
+await db.transaction(async tx => transfer(tx, from, to)) // reported
+await attempt(
+  () => db.transaction(async tx => unwrap(await transfer(tx, from, to))),
+  InsufficientFunds
+) // fine: the error rolls back, and attempt turns it back into an Err
+```
+
+It looks at methods called `transaction`, `$transaction` and `begin`, and at `transaction().execute`. Needs type information.
+
+## no-broad-catch
+
+Reports `Error`, `TypeError` and `ReferenceError` in the catches of `attempt` and `safe`. `Error` catches everything, and the other two are what a typo throws, so a bug would come back as an expected failure. Name the class you expect, or narrow it with `when(Error, test)`.
+
+`TypeError` is accepted around a callback that is only a call to `fetch` or `new URL`, which report a failed request and an invalid address with it.
 
 ## require-yield-star
 

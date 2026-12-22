@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// tryck-check: must-use-result for projects that lint with oxlint or Biome
-// instead of ESLint. Type-checks the project once and reports every dropped
-// result. Usage: tryck-check [-p tsconfig.json | --project dir]
+// tryck-check: the rules that need types, for projects that lint with oxlint
+// or Biome instead of ESLint. Type-checks the project once and reports every
+// problem. Usage: tryck-check [-p tsconfig.json | --project dir]
 
 import ts from 'typescript'
 
-import { droppedMessage, findDropped } from './check.ts'
+import { findProblems } from './check.ts'
 
-import type { Dropped } from './check.ts'
+import type { Problem } from './check.ts'
 
 const { sys } = ts
 
@@ -79,7 +79,7 @@ const programOf = (config: ts.ParsedCommandLine) => {
 }
 
 interface Checked {
-  readonly dropped: readonly Dropped[]
+  readonly found: readonly Problem[]
   readonly files: number
   readonly problems: readonly ts.Diagnostic[]
 }
@@ -87,33 +87,33 @@ interface Checked {
 // Checks a project and every project it references, once each, as a
 // solution-style tsconfig with "files": [] and "references" asks.
 const checkProject = (file: string, seen: Set<string>): Checked => {
-  if (seen.has(comparable(file))) return { dropped: [], files: 0, problems: [] }
+  if (seen.has(comparable(file))) return { files: 0, found: [], problems: [] }
 
   seen.add(comparable(file))
 
   const { config, problems } = parse(file)
 
   if (!config || problems.length > 0) {
-    return { dropped: [], files: 0, problems }
+    return { files: 0, found: [], problems }
   }
 
   const own =
-    config.fileNames.length === 0 ? [] : findDropped(programOf(config))
+    config.fileNames.length === 0 ? [] : findProblems(programOf(config))
 
   const referenced = (config.projectReferences ?? []).map(reference =>
     checkProject(ts.resolveProjectReferencePath(reference), seen)
   )
 
   return {
-    dropped: [...own, ...referenced.flatMap(checked => checked.dropped)],
     files:
       config.fileNames.length +
       referenced.reduce((total, checked) => total + checked.files, 0),
+    found: [...own, ...referenced.flatMap(checked => checked.found)],
     problems: referenced.flatMap(checked => checked.problems)
   }
 }
 
-// Returns the exit code: 0 when every result is used, 1 when one is dropped,
+// Returns the exit code: 0 when it finds nothing, 1 when it finds a problem,
 // 2 when the project cannot be read or has no files.
 const run = () => {
   const target = projectFile(sys.args)
@@ -124,7 +124,7 @@ const run = () => {
     return 2
   }
 
-  const { dropped, files, problems } = checkProject(target.file, new Set())
+  const { files, found, problems } = checkProject(target.file, new Set())
 
   for (const diagnostic of problems) sys.write(format(diagnostic))
 
@@ -138,13 +138,13 @@ const run = () => {
     return 2
   }
 
-  for (const { column, file, line } of dropped) {
+  for (const { column, file, line, message, rule } of found) {
     sys.write(
-      `${relative(file)}:${line}:${column}  tryck(must-use-result): ${droppedMessage}${sys.newLine}`
+      `${relative(file)}:${line}:${column}  tryck(${rule}): ${message}${sys.newLine}`
     )
   }
 
-  return dropped.length === 0 ? 0 : 1
+  return found.length === 0 ? 0 : 1
 }
 
 sys.exit(run())

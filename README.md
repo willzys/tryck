@@ -105,7 +105,9 @@ const status = await match(findActiveUser(id), {
 - **A guard without `return`.** `if (!user) yield* err(e)` does not narrow `user`; write `return yield* err(e)`. Lint: `tryck/return-yield-err`.
 - **Mixing native and tagged errors.** `SyntaxError` adds nothing to `Error`, so a union with tagged errors collapses into `Error`. Translate it first: `[SyntaxError, InvalidJson]`.
 - **`yield*` on a result from JSON.** `yield*` needs an iterator, so rebuild it first: `yield* revive(r, { NotFound })`. Every other function takes plain results as they are.
-- **Catching `TypeError`.** It is what a typo or a lost `this` throws; catching it turns bugs into expected failures.
+- **Catching `TypeError`.** It is what a typo or a lost `this` throws; catching it turns bugs into expected failures. Lint: `tryck/no-broad-catch`.
+- **A result as a condition.** `if (await deleteTicket(id))` always holds, since an `Err` is an object too. Check `.ok`. Lint: `tryck/no-result-in-condition`.
+- **An `Err` returned from a transaction.** The library only rolls back when the callback throws, so the `Err` commits. Use `unwrap` inside it, as in [docs/interop.md](docs/interop.md). Lint: `tryck/no-result-in-transaction`.
 - **A field called `name`.** `_tag`, `name`, `stack` and `toJSON` belong to `taggedError`. Pick another name, such as `flag` in `FlagUnknown({ flag })`.
 - **A pair to catch two classes.** `[SyntaxError, RangeError]` means "turn the first into the second". To catch both, pass them apart: `attempt(fn, SyntaxError, RangeError)`.
 - **Required fields on a translated error.** In `[Caught, Into]`, `Into` receives only `{ cause }`. Make its other fields optional, or catch the class alone and build the error with `mapErr`.
