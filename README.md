@@ -83,6 +83,7 @@ const status = await match(findActiveUser(id), {
 - **`yield*` on a result from JSON.** `yield*` needs an iterator, so rebuild it first: `yield* revive(r, { NotFound })`. Every other function takes plain results as they are.
 - **Catching `TypeError`.** It is what a typo or a lost `this` throws; catching it turns bugs into expected failures.
 - **A field called `name`.** `_tag`, `name`, `stack` and `toJSON` belong to `taggedError`. Pick another name, such as `flag` in `FlagUnknown({ flag })`.
+- **A pair to catch two classes.** `[SyntaxError, RangeError]` means "turn the first into the second". To catch both, pass them apart: `attempt(fn, SyntaxError, RangeError)`.
 - **Required fields on a translated error.** In `[Caught, Into]`, `Into` receives only `{ cause }`. Make its other fields optional, or catch the class alone and build the error with `mapErr`.
 - **Sending errors to a worker.** `structuredClone` and `postMessage` drop `_tag` and the fields, so `match` falls to `err`. Send `JSON.stringify(result)` and rebuild it with `revive`.
 - **Secrets in fields.** Every field goes into the error's JSON, and from there into your logs. Keep passwords and tokens out of fields, or redact them in a `toJSON` override.
