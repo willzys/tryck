@@ -43,6 +43,7 @@ jobs:
       - run: bun run treeshake
       - run: bun run size
       - run: bun run snippets
+      - run: bun run learn:check
       - run: bun run pack:test
       - name: Import the build on Node 24
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

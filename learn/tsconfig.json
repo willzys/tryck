@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "paths": { "tryck": ["../src/index.ts"] }
+  },
+  "include": ["exercises", "solutions", "checks", "run.ts"],
+  "exclude": []
+}

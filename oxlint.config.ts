@@ -9,7 +9,8 @@ export default defineConfig({
     suspicious: 'error'
   },
   extends: [core, antiSlop],
-  ignorePatterns: core.ignorePatterns ?? [],
+  // The exercises are broken on purpose.
+  ignorePatterns: [...(core.ignorePatterns ?? []), 'learn/exercises'],
   overrides: [
     {
       files: ['src/**/*.ts'],
@@ -56,7 +57,7 @@ export default defineConfig({
       }
     },
     {
-      files: ['tests/**/*.ts'],
+      files: ['learn/**/*.ts', 'tests/**/*.ts'],
       rules: {
         'eslint/func-names': 'off',
         'eslint/no-throw-literal': 'off',
