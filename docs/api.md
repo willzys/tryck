@@ -16,7 +16,7 @@ Results are plain data, so tests compare them directly: `expect(checkAge(20)).to
 
 ## `attempt(fn, ...catches)`
 
-Runs `fn` and turns instances of the listed `Error` classes into an `Err`; anything else is rethrown. A `[Caught, Into]` pair translates a foreign error into one of yours, and `when` catches a class only when a check passes.
+Runs `fn` and turns instances of the listed `Error` classes into an `Err`; anything else is rethrown. A `[Caught, Into]` pair translates a foreign error into one of yours, and `when` catches a class only when a check passes. Narrowing with `error instanceof guard` on a `when` guard needs TypeScript 5.3.
 
 ```ts
 attempt(() => JSON.parse(text), [SyntaxError, InvalidJson]) // Result<any, InvalidJson>
@@ -70,7 +70,9 @@ const result = revive(JSON.parse(sent), { NotFound }) // in the main thread
 // Result<unknown, NotFound>
 ```
 
-A `_tag` missing from the table, or an error without one, throws a `TypeError`: the type promises only the listed classes. The value stays `unknown` unless the input is typed; validate it with `parse`. `cause` comes back as the plain object its JSON was, and the stack is the one of the `revive` call.
+A `_tag` missing from the table, or an error without one, throws a `TypeError`: the type promises only the listed classes.
+
+`revive` trusts the fields it receives: it blocks `__proto__`, but builds the error from whatever else the JSON holds. Between your own processes that is fine. When the data comes from a client or a shared queue, validate it with `parse` first, then revive the parsed value. The value stays `unknown` unless the input is typed; validate it with `parse`. `cause` comes back as the plain object its JSON was, and the stack is the one of the `revive` call.
 
 ## `gen(function* name() {})`
 
