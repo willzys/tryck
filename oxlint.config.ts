@@ -26,6 +26,23 @@ export default defineConfig({
       }
     },
     {
+      files: ['src/errors/to-json.ts'],
+      rules: {
+        'anti-slop/no-known-value-widening': 'off',
+        'anti-slop/no-object-parameters': 'off',
+        'anti-slop/no-runtime-typeof': 'off',
+        'anti-slop/no-unknown-parameters': 'off',
+        'anti-slop/no-unknown-returns': 'off',
+        'eslint/no-use-before-define': 'off'
+      }
+    },
+    {
+      files: ['src/errors/tagged.ts'],
+      rules: {
+        'typescript/method-signature-style': 'off'
+      }
+    },
+    {
       files: ['src/index.ts'],
       rules: {
         'anti-slop/require-readable-spacing': 'off'

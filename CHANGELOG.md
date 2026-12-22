@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- The JSON of a tagged error no longer throws on a `bigint` or a cycle at any depth, in a field or a `cause`. A `bigint` is written as a string and a cycle as `[Circular]`.
+- A `toJSON` override applies when the error is the `cause` of another one. It used to be skipped, so a field it hid was written to the JSON.
+- A `toJSON` override can be written as a method. It used to be a type error unless written as a property.
+- A native error held in a field is written with its message and name, instead of as `{}`.
+- An error reached twice, such as a `cause` shared by two errors of an `AggregateError`, is written both times. Only a real cycle becomes `[Circular]`.
+- `new E({ message: undefined })` keeps the tag as its message, as leaving `message` out does.
+
 ## 0.2.0
 
 ### Breaking

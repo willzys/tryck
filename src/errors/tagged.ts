@@ -1,50 +1,6 @@
-import { isBigint } from '../utils/inspect'
+import { serializable } from './to-json'
 
 import type { Hint } from '../utils/dispatch'
-
-interface SerializedError {
-  cause?: unknown
-  errors?: unknown[]
-  message: string
-  name: string
-}
-
-// Error keeps message, name, cause and errors non-enumerable.
-const depthLimit = 32
-
-// JSON.stringify throws on a bigint.
-const jsonSafe = ([key, value]: [string, unknown]) =>
-  [key, isBigint(value) ? value.toString() : value] as const
-
-const serializeError = (
-  error: Error,
-  seen: Set<Error>,
-  depth = 0
-): SerializedError => {
-  seen.add(error)
-
-  const nested = (value: Error['cause']) => {
-    if (!(value instanceof Error)) return value
-
-    if (seen.has(value)) return '[Circular]'
-
-    return depth < depthLimit
-      ? serializeError(value, seen, depth + 1)
-      : '[Truncated]'
-  }
-
-  const fields: SerializedError = {
-    ...Object.fromEntries(Object.entries(error).map(jsonSafe)),
-    message: error.message,
-    name: error.name
-  }
-
-  if ('cause' in error) fields.cause = nested(error.cause)
-
-  if (error instanceof AggregateError) fields.errors = error.errors.map(nested)
-
-  return fields
-}
 
 type Fields = Readonly<Partial<Pick<Error, 'cause' | 'message'>>>
 
@@ -52,6 +8,9 @@ type Fields = Readonly<Partial<Pick<Error, 'cause' | 'message'>>>
 const defineFields = (target: Error, fields: Fields) => {
   for (const [key, value] of Object.entries(fields)) {
     if (key === '__proto__') continue
+
+    // Error ignores an undefined message too.
+    if (key === 'message' && value === undefined) continue
 
     Object.defineProperty(target, key, {
       configurable: true,
@@ -77,7 +36,7 @@ type NoInference<T> = [T][T extends unknown ? 0 : never]
 
 export interface Tagged<Tag extends string> extends Error {
   readonly _tag: Tag
-  readonly toJSON: () => object
+  toJSON(): object
 }
 
 export interface TaggedErrorClass<Tag extends string> {
@@ -106,7 +65,7 @@ export function taggedError(tag: string): new (...fields: never) => Error {
     )
   }
 
-  return class extends Error {
+  const TaggedError = class extends Error {
     readonly _tag = tag
     override readonly name = tag
 
@@ -124,9 +83,14 @@ export function taggedError(tag: string): new (...fields: never) => Error {
       )
       defineFields(this, fields)
     }
-
-    toJSON() {
-      return serializeError(this, new Set())
-    }
   }
+
+  // One function for every class, so a cause can tell an override from it.
+  Object.defineProperty(TaggedError.prototype, 'toJSON', {
+    configurable: true,
+    value: serializable.toJSON,
+    writable: true
+  })
+
+  return TaggedError
 }

@@ -225,6 +225,126 @@ describe('taggedError', () => {
     })
   })
 
+  test('serializes a bigint nested in a field or a cause', () => {
+    class Rows extends taggedError('Rows')<{
+      ids: readonly bigint[]
+      row: { readonly id: bigint }
+    }> {}
+
+    const error = new Rows({
+      cause: { params: [3n] },
+      ids: [1n],
+      row: { id: 2n }
+    })
+
+    expect(JSON.parse(JSON.stringify(error))).toMatchObject({
+      cause: { params: ['3'] },
+      ids: ['1'],
+      row: { id: '2' }
+    })
+  })
+
+  test('serializes a bigint cause', () => {
+    const error = new Upstream({ cause: 1n, message: 'down' })
+
+    expect(JSON.parse(JSON.stringify(error)).cause).toBe('1')
+  })
+
+  test('survives a cycle in a plain cause', () => {
+    const request = { id: '42' }
+    Object.assign(request, { self: request })
+
+    const error = new Upstream({ cause: request, message: 'down' })
+
+    expect(JSON.parse(JSON.stringify(error)).cause).toEqual({
+      id: '42',
+      self: '[Circular]'
+    })
+  })
+
+  test('survives a field that points back to the error', () => {
+    const context = {}
+    const error = new Upstream({ cause: context, message: 'down' })
+    Object.assign(context, { error })
+
+    expect(JSON.parse(JSON.stringify(error)).cause).toEqual({
+      error: '[Circular]'
+    })
+  })
+
+  test('serializes an error held in a field', () => {
+    class Batch extends taggedError('Batch')<{
+      failures: readonly Error[]
+    }> {}
+
+    const error = new Batch({ failures: [new TypeError('boom')] })
+
+    expect(JSON.parse(JSON.stringify(error)).failures).toEqual([
+      { message: 'boom', name: 'TypeError' }
+    ])
+  })
+
+  test('writes a cause shared by two errors both times', () => {
+    const shared = new Error('connection reset')
+
+    const cause = new AggregateError([
+      new Error('first', { cause: shared }),
+      new Error('second', { cause: shared })
+    ])
+
+    const error = new Upstream({ cause, message: 'down' })
+    const written = { message: 'connection reset', name: 'Error' }
+
+    expect(JSON.parse(JSON.stringify(error)).cause.errors).toEqual([
+      { cause: written, message: 'first', name: 'Error' },
+      { cause: written, message: 'second', name: 'Error' }
+    ])
+  })
+
+  test('leaves values with their own toJSON to it', () => {
+    const cause = { at: new Date(0), url: new URL('https://tryck.dev/') }
+    const error = new Upstream({ cause, message: 'down' })
+
+    expect(JSON.parse(JSON.stringify(error)).cause).toEqual({
+      at: '1970-01-01T00:00:00.000Z',
+      url: 'https://tryck.dev/'
+    })
+  })
+
+  test('respects a toJSON override on a cause', () => {
+    class Login extends taggedError('Login')<{ token: string }> {
+      override toJSON() {
+        return { _tag: this._tag, token: '[hidden]' }
+      }
+    }
+
+    const cause = new Login({ token: 'secret' })
+    const error = new Upstream({ cause, message: 'down' })
+
+    expect(JSON.parse(JSON.stringify(error)).cause).toEqual({
+      _tag: 'Login',
+      token: '[hidden]'
+    })
+  })
+
+  test('accepts a toJSON override written as a property', () => {
+    class Login extends taggedError('Login')<{ token: string }> {
+      override readonly toJSON = () => ({ _tag: this._tag })
+    }
+
+    const error = new Login({ token: 'secret' })
+
+    expect(JSON.parse(JSON.stringify(error))).toEqual({ _tag: 'Login' })
+  })
+
+  test('keeps the tag as message when message is undefined', () => {
+    const error: Error = Reflect.construct(NotFound, [
+      { id: '42', message: undefined }
+    ])
+
+    expect(error.message).toBe('NotFound')
+  })
+
   test('forwards message and cause to Error', () => {
     const cause = new Error('socket hang up')
     const error = new Upstream({ cause, message: 'payments is down' })
